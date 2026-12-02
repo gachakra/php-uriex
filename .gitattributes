@@ -1,0 +1,17 @@
+# Development-only files are excluded from distribution archives.
+/.github export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore
+/docker export-ignore
+/docker-compose.yml export-ignore
+/composer.phar export-ignore
+/composer.lock export-ignore
+/tests export-ignore
+/phpunit.xml export-ignore
+/docs export-ignore
+/examples export-ignore
+
+# Historical class skeletons are not part of the library API.
+/src/Url.php export-ignore
+/src/UrlEntity.php export-ignore
+/src/UrlObject.php export-ignore
