@@ -4,6 +4,8 @@
 /.gitattributes export-ignore
 /docker export-ignore
 /docker-compose.yml export-ignore
+/composer.phar export-ignore
+/composer.lock export-ignore
 /tests export-ignore
 /phpunit.xml export-ignore
 /docs export-ignore

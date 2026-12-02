@@ -9,4 +9,4 @@ services:
     volumes:
       - .:/var/www/php-uriex
     working_dir: /var/www/php-uriex
-    command: ["sh", "-c", "composer install --no-interaction && exec sleep infinity"]
+    command: ["sleep", "infinity"]

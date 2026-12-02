@@ -10,8 +10,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.5",
-        "ext-uri": "*",
-        "notonza/php-enumex": "^2.0"
+        "ext-uri": "*"
     },
     "require-dev": {
         "phpunit/phpunit": "^13.0"
@@ -43,7 +42,19 @@
             "/docs/private",
             "/src/Url.php",
             "/src/UrlEntity.php",
-            "/src/UrlObject.php"
+            "/src/UrlObject.php",
+            ".env",
+            ".env.*",
+            "auth.json",
+            "/.idea",
+            "/.vscode",
+            "/composer.phar",
+            "/composer.lock",
+            ".DS_Store",
+            "*.iml",
+            "*.iws",
+            "*.ipr",
+            ".phpunit.result.*"
         ]
     },
     "authors": [
