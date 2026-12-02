@@ -1,0 +1,41 @@
+{
+    "name": "notonza/php-uriex",
+    "type": "library",
+    "description": "Component-oriented URI manipulation for PHP.",
+    "keywords": [
+        "php",
+        "uri",
+        "url"
+    ],
+    "license": "MIT",
+    "require": {
+        "php": "^8.5",
+        "ext-uri": "*",
+        "notonza/php-enumex": "^2.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^13.0"
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    },
+    "autoload": {
+        "psr-4": {
+            "Notonza\\PhpUriEx\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "archive": {
+        "exclude": [
+            "/vendor",
+            "/.phpunit.cache",
+            "/.phpunit.result.cache",
+            "/docs/private"
+        ]
+    }
+}

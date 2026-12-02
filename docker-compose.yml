@@ -1,0 +1,12 @@
+name: php-uriex
+
+services:
+  php:
+    build:
+      context: ./docker/php
+      args:
+        TIMEZONE: Asia/Tokyo
+    volumes:
+      - .:/var/www/php-uriex
+    working_dir: /var/www/php-uriex
+    command: ["sh", "-c", "composer install --no-interaction && exec sleep infinity"]
