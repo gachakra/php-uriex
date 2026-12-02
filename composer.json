@@ -23,7 +23,12 @@
     "autoload": {
         "psr-4": {
             "Notonza\\PhpUriEx\\": "src/"
-        }
+        },
+        "exclude-from-classmap": [
+            "/src/Url.php",
+            "/src/UrlEntity.php",
+            "/src/UrlObject.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
@@ -35,7 +40,16 @@
             "/vendor",
             "/.phpunit.cache",
             "/.phpunit.result.cache",
-            "/docs/private"
+            "/docs/private",
+            "/src/Url.php",
+            "/src/UrlEntity.php",
+            "/src/UrlObject.php"
         ]
-    }
+    },
+    "authors": [
+        {
+            "name": "Kangin Kim",
+            "email": "gachakra.kangin@notonza.dev"
+        }
+    ]
 }

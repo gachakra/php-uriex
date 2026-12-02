@@ -8,3 +8,9 @@
 .env.*
 auth.json
 /docs/private/
+
+# Legacy IDE and PHPUnit artifacts
+*.iml
+*.iws
+*.ipr
+.phpunit.result.*
