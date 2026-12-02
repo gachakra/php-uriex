@@ -1,0 +1,24 @@
+{
+    "name": "gachakra/php-url-entity",
+    "description": "PHP URL Entity whose components are flexibly controllable. Works on >= PHP 8.0",
+    "type": "library",
+    "require": {
+        "php": "^8.0"
+    },
+    "require-dev": {
+        "fzaninotto/faker": "1.9.x-dev",
+        "mockery/mockery": "^1.5",
+        "phpunit/phpunit": "10.0.x-dev",
+        "psy/psysh": "0.11.x-dev",
+        "phpstan/phpstan": "1.4.x-dev",
+        "vimeo/psalm": "4.x-dev"
+    },
+    "license": "MIT Lisence",
+    "authors": [
+        {
+            "name": "Kangin Kim",
+            "email": "gachakra.kangin@notonza.dev"
+        }
+    ],
+    "minimum-stability": "dev"
+}

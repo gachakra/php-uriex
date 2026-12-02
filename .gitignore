@@ -1,0 +1,23 @@
+# PHP
+.env
+
+# Composer
+vendor/
+
+# Docker
+!docker/**/.env
+
+# PHPUnit
+.phpunit.result.*
+
+# IntelliJ project files
+*.iml
+*.iws
+*.ipr
+.idea/
+
+# VS code
+.vscode/
+
+# Mac OS
+.DS_Store
