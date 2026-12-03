@@ -6,7 +6,12 @@ services:
       context: ./docker/php
       args:
         TIMEZONE: Asia/Tokyo
+    environment:
+      COMPOSER_CACHE_DIR: /tmp/composer-cache
     volumes:
       - .:/var/www/php-uriex
-    working_dir: /var/www/php-uriex
+      - composer-cache:/tmp/composer-cache
     command: ["sleep", "infinity"]
+
+volumes:
+  composer-cache:

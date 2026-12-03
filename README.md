@@ -61,23 +61,50 @@ Userinfo is preserved as a URI component, not interpreted as authentication cred
 
 ## Development with Docker
 
-Build the image and install dependencies before starting the long-running service:
+The Dockerfile prepares PHP, its extensions, and Composer itself. Project dependencies are installed separately, using Docker Compose, so changing dependencies does not require rebuilding the PHP image.
 
 ```sh
-docker compose run --rm --build php composer install --no-interaction
-docker compose up -d
-docker compose exec php php -v
-docker compose exec php composer check-platform-reqs
-docker compose down
+docker compose build
+docker compose run --rm php composer install --no-interaction
+docker compose run --rm php vendor/bin/phpunit
 ```
 
-The service does not install dependencies automatically. Rerun the Composer install command when dependencies need to be installed or synchronized.
+The project directory is bind-mounted into the container. Composer writes `vendor/` into the local working tree so the host IDE can index dependencies. The Composer download cache is stored in a named volume and reused by subsequent commands; the Composer home and authentication configuration are not mounted.
 
-## Development without Docker
+For an interactive, long-running development container:
+
+```sh
+docker compose up -d
+docker compose exec php bash
+```
+
+Inside the container, use the usual commands:
 
 ```sh
 composer install
 composer check-platform-reqs
+vendor/bin/phpunit
 ```
 
-Run the tests locally with `vendor/bin/phpunit`, or in Docker with `docker compose run --rm php vendor/bin/phpunit` after installing dependencies.
+The service does not install dependencies automatically. Rerun `composer install` when switching to a branch with different dependencies. Use `composer update` when intentionally updating dependency versions. Rebuild the image when the PHP environment changes.
+
+Stop and remove the development container with `docker compose down`. Add `--volumes` only when you also want to discard the Composer download cache. The local `vendor/` directory is not part of that volume.
+
+## Development without Docker
+
+Install PHP 8.5 with the required extensions and Composer 2 on the host. On macOS with Homebrew, Composer can be installed with `brew install composer`; see the [Composer download page](https://getcomposer.org/download/) for other platforms.
+
+```sh
+php -v
+php --ri uri
+composer --version
+composer install
+composer check-platform-reqs
+vendor/bin/phpunit
+```
+
+Use either the host or the container for dependency installation, making sure the PHP version and extensions satisfy the project requirements. The first installation without a lock file generates `composer.lock`; once it is tracked, use `composer install` to reproduce the development dependencies.
+
+## Continuous integration
+
+GitHub Actions runs the main test job directly on PHP 8.5 with Composer 2, including Composer validation, platform and PSR-4 checks, and PHPUnit. A separate Docker job checks that the development image and Compose-based installation and tests work as documented.
