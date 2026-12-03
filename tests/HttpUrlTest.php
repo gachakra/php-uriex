@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use InvalidArgumentException;
+use Notonza\PhpUriEx\HttpUrl;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class HttpUrlTest extends TestCase {
+
+    public function testAbsoluteUrlPreservesOriginalComponents(): void {
+        $value = 'HTTPS://Example.COM:443/a//b/../%7e/?x=1&x=2#Part';
+        $url = HttpUrl::parse($value);
+
+        self::assertSame($value, $url->value());
+        self::assertSame($value, (string) $url);
+        self::assertTrue($url->isAbsolute());
+        self::assertSame('HTTPS', $url->scheme());
+        self::assertSame('Example.COM', $url->host());
+        self::assertSame(443, $url->port());
+        self::assertSame('/a//b/../%7e/', $url->path());
+        self::assertSame('x=1&x=2', $url->query());
+        self::assertSame('Part', $url->fragment());
+    }
+
+    #[DataProvider('referenceProvider')]
+    public function testReferences(
+        string $value,
+        ?string $scheme,
+        ?string $host,
+        ?int $port,
+        string $path,
+        ?string $query,
+        ?string $fragment,
+    ): void {
+        $url = HttpUrl::parse($value);
+
+        self::assertSame($value, $url->value());
+        self::assertSame($value, (string) $url);
+        self::assertSame($scheme !== null, $url->isAbsolute());
+        self::assertSame($scheme, $url->scheme());
+        self::assertSame($host, $url->host());
+        self::assertSame($port, $url->port());
+        self::assertSame($path, $url->path());
+        self::assertSame($query, $url->query());
+        self::assertSame($fragment, $url->fragment());
+    }
+
+    public static function referenceProvider(): iterable {
+        yield 'host only' => ['http://example.com', 'http', 'example.com', null, '', null, null];
+        yield 'root path' => ['https://example.com/', 'https', 'example.com', null, '/', null, null];
+        yield 'network path' => ['//example.com:8080/a', null, 'example.com', 8080, '/a', null, null];
+        yield 'absolute path' => ['/orders/', null, null, null, '/orders/', null, null];
+        yield 'relative path' => ['../orders', null, null, null, '../orders', null, null];
+        yield 'query only' => ['?page=2', null, null, null, '', 'page=2', null];
+        yield 'fragment only' => ['#top', null, null, null, '', null, 'top'];
+        yield 'empty query and fragment' => ['/orders?#', null, null, null, '/orders', '', ''];
+        yield 'empty reference' => ['', null, null, null, '', null, null];
+        yield 'encoded delimiters' => ['/a%2fb?x=%23#%2f', null, null, null, '/a%2fb', 'x=%23', '%2f'];
+    }
+
+    #[DataProvider('invalidReferenceProvider')]
+    public function testRejectsInvalidOrUnsupportedReferences(string $value): void {
+        $this->expectException(InvalidArgumentException::class);
+
+        HttpUrl::parse($value);
+    }
+
+    public static function invalidReferenceProvider(): iterable {
+        yield 'unsupported scheme' => ['ftp://example.com'];
+        yield 'non-HTTP URI' => ['mailto:user@example.com'];
+        yield 'missing authority' => ['https:/orders'];
+        yield 'empty authority' => ['https:///orders'];
+        yield 'empty network host' => ['///orders'];
+        yield 'userinfo' => ['https://user:password@example.com'];
+        yield 'network userinfo' => ['//user@example.com'];
+        yield 'unescaped space' => ['/a b'];
+        yield 'malformed percent escape' => ['/a%zz'];
+        yield 'malformed IP literal' => ['https://[not-an-ip]/'];
+    }
+}
