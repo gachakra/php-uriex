@@ -2,7 +2,7 @@
 
 UriEx stands for URI Extension.
 
-This project is under initial development. The initial `HttpUrl` API is available; component selection, comparison, and composition are not yet implemented.
+This project is under initial development. The initial `HttpUrl` API and `UrlComponent` enum are available; component selection, comparison, and composition are not yet implemented.
 
 ## HttpUrl
 
@@ -49,6 +49,19 @@ $url->host();     // 'example.com'
 Userinfo is preserved as a URI component, not interpreted as authentication credentials. Its presence does not imply that the reference is suitable for an HTTP request. [RFC 9110 §4.2.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4) prohibits generating userinfo in HTTP message target URIs or field values and recommends rejecting userinfo in untrusted HTTP(S) references before use.
 
 **Sensitive information:** `value()`, `__toString()`, and `userInfo()` return unredacted values. Object dumps and serialized data may also expose the original reference. Do not log or dump untrusted or sensitive URLs without applying an appropriate redaction policy; other components, including query parameters, can also contain secrets.
+
+## UrlComponent
+
+The native int-backed `UrlComponent` enum defines seven independently selectable URI components: scheme, userinfo, host, port, path, query, and fragment. Each case represents one bit. The integer constants `NONE`, `AUTHORITY`, `ORIGIN`, and `ALL` represent masks.
+
+```php
+use Notonza\PhpUriEx\UrlComponent;
+
+$mask = UrlComponent::HOST->value | UrlComponent::PATH->value; // 20
+$authorityWithoutUserInfo = UrlComponent::AUTHORITY & ~UrlComponent::USER_INFO->value; // 12
+```
+
+`PATH` includes trailing slashes, `HOST` includes the full host, and `PORT` refers to the explicit port component rather than an inferred default. `ORIGIN` is a convenience mask for selecting scheme, host, and port; it does not establish HTTP origin equivalence or validate a destination. The enum does not yet provide component selection or comparison methods on `HttpUrl`.
 
 ## Development requirements
 
