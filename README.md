@@ -61,17 +61,24 @@ Userinfo is preserved as a URI component, not interpreted as authentication cred
 
 ## Development with Docker
 
-The PHP and Composer services use the same PHP 8.5 image, including the URI extension and Composer itself. The Composer service installs project dependencies and exits. The PHP development service starts only after Composer completes successfully.
+The PHP and Composer services use the same PHP 8.5 image, including the URI extension and Composer itself. The Composer service installs project dependencies and exits. When starting a stopped or new PHP development service with `docker compose up`, PHP starts only after Composer completes successfully.
 
 ```sh
 docker compose up -d --build --remove-orphans
 docker compose ps -a
 ```
 
-The expected state is `composer` exited with code 0 and `php` running. If installation fails on initial startup, PHP will not start. Inspect the Composer output with:
+The expected state is `composer` exited with code 0 and `php` running. If installation fails while starting a stopped or new PHP service with `up`, PHP will not start. Inspect the Composer output with:
 
 ```sh
 docker compose logs composer
+```
+
+Do not use `docker compose restart` to revalidate dependencies: it does not enforce the successful-completion condition. To stop PHP and start it again only after a successful Composer installation, use:
+
+```sh
+docker compose stop php
+docker compose up -d --build
 ```
 
 Both services bind-mount the project directory, so they share the host's `vendor/` directory with the local IDE. Only the Composer download cache is persisted in a named volume; the Composer home and authentication configuration are not mounted.
@@ -97,7 +104,26 @@ docker compose run --rm composer composer validate --strict
 docker compose run --rm composer composer check-platform-reqs
 ```
 
-Do not run concurrent dependency installations or run tests while dependencies are being modified. The startup dependency condition does not stop an already-running PHP container during later Composer operations. Rebuild the image when the PHP environment changes. On native Linux, files created by the root-running container may be owned by root.
+Do not run concurrent dependency installations or run tests while dependencies are being modified. The startup dependency condition does not stop an already-running PHP container during later Composer operations. Rebuild the image when the PHP environment changes.
+
+The shared image is tagged with the Compose project name (by default, `php-uriex:local`). When working with multiple checkouts or Git worktrees, use a distinct project name for each checkout, for example:
+
+```sh
+docker compose -p php-uriex-worktree-a up -d --build
+docker compose -p php-uriex-worktree-a exec php vendor/bin/phpunit
+```
+
+Use the same project name for all subsequent Compose commands for that checkout. Distinct project names isolate the image tags, containers, networks, and Composer cache volumes.
+
+On native Linux, files created by the root-running Composer container may be owned by root. If switching to host-side Composer and the generated files are not writable, stop the development service, ensure no Composer operation is running, and restore ownership of the generated files to your local user from the project root:
+
+```sh
+sudo chown -R "$(id -u):$(id -g)" vendor/
+# If composer.lock exists and is root-owned:
+sudo chown "$(id -u):$(id -g)" composer.lock
+```
+
+Only adjust ownership of the generated files that require it. Docker-based installation may recreate root-owned files; do not change permissions or ownership of the entire checkout.
 
 Stop the environment with `docker compose down`. Add `--volumes` only when you also want to discard the Composer download cache. The host's `vendor/` directory is not part of that volume.
 
@@ -118,4 +144,4 @@ Use either the host or the container for dependency installation, making sure th
 
 ## Continuous integration
 
-GitHub Actions runs the main test job directly on PHP 8.5 with Composer 2, including Composer validation, platform and PSR-4 checks, and PHPUnit. A separate Docker job checks that the Composer service completes successfully, the host and PHP container share the installed dependencies, and the PHP service runs tests successfully.
+GitHub Actions runs the main test job directly on PHP 8.5 with Composer 2, including Composer validation, platform and PSR-4 checks, and PHPUnit. A separate Docker job checks successful Composer completion, shared dependencies, project-specific image tags, PHPUnit, and that a failed Composer installation blocks PHP startup until dependencies can be installed successfully again.
