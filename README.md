@@ -1,6 +1,10 @@
 # PHP UriEx
 
-UriEx stands for URI Extension.
+UriEx stands for **URI Extension**, enabling flexible, explicit, and expressive URI manipulation in PHP.
+<br><sup>pronounced: [ "URI-E-X" | "U-ri-ex" | "yuriex" | whatever ]</sup>
+<br>
+
+Immutable URI objects, component-level operations, and structured composition for PHP >= 8.5.
 
 This project is under active development and has not yet been released.
 
@@ -33,3 +37,5 @@ composer check-platform-reqs
 ```
 
 PHPUnit is configured; tests will be added with the library implementation.
+
+I call it ゆりえ
