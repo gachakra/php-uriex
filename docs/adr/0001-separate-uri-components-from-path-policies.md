@@ -15,7 +15,9 @@ Model URI components according to the syntax defined in RFC 3986. Use its scheme
 
 Keep selection (what parts are involved) separate from comparison (how their values are considered equivalent), transformation (what is changed), and normalization (which representation a rule produces). Do not silently remove or normalize a trailing slash during parsing, component selection, or an exact comparison.
 
-This decision concerns the component model. It does not finalize bit assignments, public method signatures, comparison policies, or a Path value object.
+The HOST component denotes the complete URI host, not just its registrable domain or any individual label. Domain-related subdivisions and inferred port values are not independent component flags.
+
+This decision concerns the component model. It does not finalize bit assignments, public method signatures, comparison policies, or independent Host and Path value objects.
 
 ## Candidate component representation (proposed)
 
@@ -43,6 +45,60 @@ enum UrlComponent: int {
 ORIGIN would be a convenience mask selecting scheme, host, and port, not another syntactic component. It must not be confused with a normalized HTTP origin or used as a security-policy check. An actual origin uses the scheme, host, and effective port under HTTP rules (RFC 9110 section 4.3.1).
 
 The enum name, case naming, bit assignments, convenience constants, accepted mask input types, and whether EnumEx provides useful support remain subject to API design. Once exposed, bit assignments must be treated as compatibility commitments. Do not make overlapping parent and child bits or reinterpret existing bits after publication.
+
+## Host structure and future UriHost abstraction
+
+RFC 3986 section 3.2.2 distinguishes a registered name, an IPv4 address, and an IP literal as forms of host. A host is therefore not necessarily a DNS domain name, and a registered name is not by itself proof of a valid or resolvable DNS name.
+
+Keep HOST as a single selectable component. Do not introduce DOMAIN, SUBDOMAIN, PUBLIC_SUFFIX, or TOP_LEVEL_DOMAIN bits. As with trailing slashes within PATH, useful operations on the internal structure of HOST do not need independent component flags.
+
+For example:
+
+| Concept | Illustrative value |
+| --- | --- |
+| Host | api.shop.example.co.jp |
+| Subdomain relative to the registrable domain | api.shop |
+| Registrable domain | example.co.jp |
+| Public suffix | co.jp |
+| Top-level domain | jp |
+
+The intended extension direction is to delegate host-specific structure and operations to a possible immutable UriHost value object, rather than continually adding specialized domain operations to HttpUrl. Candidate operations include registrableDomain(), subdomain(), publicSuffix(), topLevelDomain(), and host-kind inspection. These names and their exact contracts are provisional.
+
+Preserve the existing host(): ?string contract. An additional accessor returning a UriHost (provisionally uriHost(): ?UriHost) could expose the richer abstraction without changing the scalar accessor. Do not move scheme, userinfo, or port into UriHost merely because they occur near the host in a URI. The host object concerns the host itself, not the full authority or origin.
+
+Public suffix and registrable-domain boundaries cannot reliably be determined by taking the last two labels. A future domain-aware implementation should evaluate the Public Suffix List (PSL), including its ICANN and PRIVATE section policy, wildcard and exception rules, versioning/update strategy, and reproducibility. A PSL-derived boundary is not proof that a domain is registered, resolvable, trusted, or safe. Handle IP literals, single-label registered names, non-DNS registered names, internationalized names, terminal dots, and missing registrable domains explicitly. Do not silently rewrite the original host. DNS validation, network lookups, and security policy remain separate concerns.
+
+No UriHost class, PSL dependency, or automatic lookup is introduced by this decision. The component boundary is accepted; the additional abstraction and its detailed API are deferred.
+
+## Explicit, raw, and effective ports
+
+The current port(): ?int accessor expresses the numeric port written in the URI, returning null for both an omitted port and a colon without digits. Keep this contract; do not infer a default in port().
+
+Three distinct representations should be considered:
+
+- **Raw port:** the original textual port component, excluding the colon. A possible rawPort(): ?string would distinguish null (absent), '' (explicitly empty), and digit strings such as '00443'. The extraction strategy and public exposure remain open.
+- **Explicit numeric port:** the existing port(): ?int. Leading zeros are not part of the numeric value.
+- **Effective port:** a possible effectivePort(): ?int that returns the explicit numeric port when present, otherwise the default for a known HTTP(S) scheme (80 for HTTP and 443 for HTTPS).
+
+Illustrative proposed contract:
+
+| Reference | Raw port (proposed) | port() (existing) | effectivePort() (proposed) |
+| --- | --- | --- | --- |
+| http://example.com/ | null | null | 80 |
+| HTTPS://example.com/ | null | null | 443 |
+| https://example.com:/ | '' | null | 443 |
+| https://example.com:00443/ | '00443' | 443 | 443 |
+| https://example.com:8443/ | '8443' | 8443 | 8443 |
+| https://example.com:0/ | '0' | 0 | 0 |
+| //example.com:8443/ | '8443' | 8443 | 8443 |
+| //example.com/ | null | null | null |
+| /orders | null | null | null |
+
+When the scheme is absent and no port number is specified, do not guess HTTP or HTTPS. A base reference can supply a scheme through an explicit resolution operation in the future. Use the normalized scheme for default lookup while retaining its original spelling. Check null rather than truthiness so an explicit zero is not replaced by a default. An effective numeric port does not certify that a network connection to that port is possible or permitted.
+
+PORT remains the sole port component bit. Raw selection must preserve the original port representation; an effective port is derived information, not an additional component. Selecting PORT must not introduce a default absent from the original reference. Exact comparison can distinguish the original spellings; a later origin or normalization policy may compare effective ports instead. The ORIGIN convenience mask alone does not implement HTTP origin equivalence.
+
+Since the default port depends on the scheme, effectivePort() belongs at the HTTP URL or scheme-aware authority/origin layer, not in UriHost. No effectivePort(), rawPort(), or origin value object is implemented or finalized by this ADR.
 
 ## Why trailing slashes matter
 
@@ -112,12 +168,14 @@ Possible method families are componentsOnly()/componentsExcept(), valueOnly()/va
 
 For lossless selection, the numeric port() accessor alone is insufficient: absent, explicitly empty, and leading-zero ports can have different original representations. Excluding userinfo from https://user@example.com:00443/ must not inadvertently rewrite :00443 to :443. Preserve absent vs empty userinfo, query, and fragment where relevant. Investigate the native URI API's raw rendering behavior, including IPv6, before choosing a reconstruction strategy. Determine whether and how original component spellings can be extracted reliably.
 
-Do not implement trailing-slash transformations, comparison/normalization policies, or UriPath as part of the initial component model merely because they are recorded here. Future decisions should address them when a concrete API or use case requires them.
+Do not implement trailing-slash transformations, comparison/normalization policies, UriPath, UriHost, PSL integration, or derived-port accessors as part of the initial component model merely because they are recorded here. Future decisions should address them when a concrete API or use case requires them.
 
 ## Consequences
 
 - Selection has a standards-based vocabulary without overlapping path flags.
 - Selecting PATH retains the entire original path, not an application-specific normalized form.
+- Selecting HOST retains the complete original host; domain-specific operations may be delegated to a future UriHost.
+- Port spelling, numeric port values, and scheme-dependent defaults remain distinct. Selecting PORT does not infer a default.
 - Common trailing-slash operations can still be first-class API features without being classified as URI components.
 - Exact and application-specific comparisons can be designed independently.
 - No current HttpUrl API or runtime behavior is changed by this record.
@@ -126,6 +184,10 @@ Do not implement trailing-slash transformations, comparison/normalization polici
 
 - [RFC 3986, section 3: Syntax Components](https://www.rfc-editor.org/rfc/rfc3986.html#section-3)
 - [RFC 3986, section 3.2: Authority](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2)
+- [RFC 3986, section 3.2.2: Host](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.2)
+- [RFC 3986, section 3.2.3: Port](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.3)
+- [Public Suffix List: Learn more](https://publicsuffix.org/learn/)
+- [RFC 9110, sections 4.2.1 and 4.2.2: HTTP and HTTPS URI schemes](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.1)
 - [RFC 3986, section 3.3: Path](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.3)
 - [RFC 3986, section 5: Reference Resolution](https://www.rfc-editor.org/rfc/rfc3986.html#section-5)
 - [RFC 3986, section 6: Normalization and Comparison](https://www.rfc-editor.org/rfc/rfc3986.html#section-6)
