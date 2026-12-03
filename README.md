@@ -61,31 +61,45 @@ Userinfo is preserved as a URI component, not interpreted as authentication cred
 
 ## Development with Docker
 
-The Dockerfile prepares PHP, its extensions, and Composer itself. Docker Compose automatically installs project dependencies when the development container starts.
+The PHP and Composer services use the same PHP 8.5 image, including the URI extension and Composer itself. The Composer service installs project dependencies and exits. The PHP development service starts only after Composer completes successfully.
 
 ```sh
-docker compose up -d --build --wait
+docker compose up -d --build --remove-orphans
+docker compose ps -a
+```
+
+The expected state is `composer` exited with code 0 and `php` running. If installation fails on initial startup, PHP will not start. Inspect the Composer output with:
+
+```sh
+docker compose logs composer
+```
+
+Both services bind-mount the project directory, so they share the host's `vendor/` directory with the local IDE. Only the Composer download cache is persisted in a named volume; the Composer home and authentication configuration are not mounted.
+
+Open a shell or run tests:
+
+```sh
 docker compose exec php bash
+docker compose exec php vendor/bin/phpunit
 ```
 
-The `--wait` option waits until the startup installation succeeds and the container becomes healthy. If Composer fails, the startup command exits instead of leaving a running development service. Inspect startup output with:
+Synchronize dependencies after changing branches or updating the lock file:
 
 ```sh
-docker compose logs -f php
+docker compose run --rm composer
 ```
 
-The project directory is bind-mounted into the container. Composer writes `vendor/` into the local working tree so the host IDE can index dependencies. The Composer download cache is stored in a named volume and reused across container starts; the Composer home and authentication configuration are not mounted.
-
-Inside the running container, use the usual commands:
+Use the Composer service for explicit dependency management and other Composer commands:
 
 ```sh
-composer check-platform-reqs
-vendor/bin/phpunit
+docker compose run --rm composer composer update
+docker compose run --rm composer composer validate --strict
+docker compose run --rm composer composer check-platform-reqs
 ```
 
-Composer installation runs on each container start, not on each shell session. If dependencies change while the container is already running, run `composer install` inside it or restart the service and wait until it is healthy again. Use `composer update` when intentionally updating dependency versions. Rebuild the image when the PHP environment changes.
+Do not run concurrent dependency installations or run tests while dependencies are being modified. The startup dependency condition does not stop an already-running PHP container during later Composer operations. Rebuild the image when the PHP environment changes. On native Linux, files created by the root-running container may be owned by root.
 
-Stop and remove the development container with `docker compose down`. Add `--volumes` only when you also want to discard the Composer download cache. The local `vendor/` directory is not part of that volume.
+Stop the environment with `docker compose down`. Add `--volumes` only when you also want to discard the Composer download cache. The host's `vendor/` directory is not part of that volume.
 
 ## Development without Docker
 
@@ -104,4 +118,4 @@ Use either the host or the container for dependency installation, making sure th
 
 ## Continuous integration
 
-GitHub Actions runs the main test job directly on PHP 8.5 with Composer 2, including Composer validation, platform and PSR-4 checks, and PHPUnit. A separate Docker job checks that the development image installs dependencies at startup, becomes healthy, and runs tests successfully.
+GitHub Actions runs the main test job directly on PHP 8.5 with Composer 2, including Composer validation, platform and PSR-4 checks, and PHPUnit. A separate Docker job checks that the Composer service completes successfully, the host and PHP container share the installed dependencies, and the PHP service runs tests successfully.
