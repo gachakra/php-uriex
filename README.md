@@ -4,8 +4,6 @@ UriEx stands for URI Extension.
 
 This project is under initial development. The initial `HttpUrl` API is available; component selection, comparison, and composition are not yet implemented.
 
-The original `Url`, `UrlEntity`, and `UrlObject` class skeletons from January 31, 2022 are preserved in `src/` as historical records. They are not part of the current API and are excluded from Composer classmaps, PHPUnit's source scope, and distribution archives.
-
 ## HttpUrl
 
 An immutable value object for HTTP and HTTPS URLs and relative URI references in an HTTP context. It composes PHP's native `Uri\Rfc3986\Uri` parser without resolving relative references or normalizing the original string.

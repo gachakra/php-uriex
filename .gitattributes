@@ -11,8 +11,3 @@
 /docs export-ignore
 /AGENTS.md export-ignore
 /examples export-ignore
-
-# Historical class skeletons are not part of the library API.
-/src/Url.php export-ignore
-/src/UrlEntity.php export-ignore
-/src/UrlObject.php export-ignore

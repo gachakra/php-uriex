@@ -29,7 +29,6 @@ Follow the [shared PHP coding style](docs/coding-style.md). Preserve intentional
 
 - Keep implementation, PHPDoc, README files, executable examples, and tests consistent.
 - As a general rule, include concrete `Example:` sections in public method PHPDoc, following the shared coding style.
-- Preserve the historical class skeletons `src/Url.php`, `src/UrlEntity.php`, and `src/UrlObject.php` byte-for-byte. Exclude them from formatting and style validation; keep them outside the current API, Composer classmap, PHPUnit source scope, and distribution archives.
 - Record significant architectural decisions in ADRs, including context, alternatives, rationale, and status.
 
 ## Testing and Validation
