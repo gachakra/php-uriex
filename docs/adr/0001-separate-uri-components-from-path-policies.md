@@ -7,7 +7,23 @@
 
 HttpUrl is an immutable value object built by composing PHP's native RFC 3986 URI parser with the original reference string. It accepts HTTP(S) URLs and relative URI references, preserves the original spelling in value(), and exposes the parsed components. The public port() accessor intentionally returns an integer or null rather than the original spelling.
 
-UriEx intends to support selecting, excluding, comparing, and eventually composing URI components. Earlier designs considered a TRAILING_SLASH bit alongside PATH because trailing slashes are frequently inconvenient in application-level URL comparison and manipulation. However, that creates an overlap between two selections: the trailing slash is part of the path.
+UriEx intends to support selecting, excluding, comparing, and eventually composing URI components. One candidate component model considered a TRAILING_SLASH bit alongside PATH because trailing slashes are frequently inconvenient in application-level URL comparison and manipulation. However, that creates an overlap between two selections: the trailing slash is part of the path.
+
+## Application-oriented design motivation
+
+An original design goal of UriEx is to let applications manipulate information surrounding a resource reference while retaining the parts of the reference that matter to the application. The path is often the central element of an application route. Common use cases include moving a route between deployment environments, comparing navigation targets, removing incidental query or fragment information, and accommodating application-specific trailing-slash conventions.
+
+For example, an application may change the origin of a reference from https://example.org/reports/42 to https://example.net/reports/42 while intentionally preserving /reports/42. This is an application-level operation, not a claim that both URIs identify the same resource. Scheme, authority, query, and fragment can also affect the meaning of a reference; path equality alone does not establish URI or resource equivalence.
+
+A path is structurally present in every URI reference under RFC 3986, even when it is the empty string. Preserve this distinction: an empty path is not an absent path, and neither is a root path. Path is central to many application operations, but it should not be an implicitly retained selection when the caller explicitly requests a different subset of components.
+
+Separate three concerns:
+
+- Component selection can represent arbitrary subsets of the URI's syntactic components, including selections without PATH.
+- Immutable URI transformations must preserve the structural invariants of the resulting HttpUrl. Omitting PATH can produce an empty path when the other selected components admit that result. Do not silently reinterpret retained data as a different component or insert a slash to make an otherwise invalid result valid.
+- Application-oriented convenience operations may intentionally retain the path while changing surrounding information, such as replacing the origin or removing a query or fragment. Their contracts should describe exactly what they preserve and change.
+
+This motivation complements the standards-based component model. It does not prescribe a particular default comparison policy, require a separate application-specific URL type, or make path preservation mandatory for every operation.
 
 ## Decision
 
@@ -164,7 +180,11 @@ The empty relative reference and / are not generally equivalent: they resolve di
 2. Design lossless component selection. Distinguish selecting raw component values from producing a string projection or a new valid HttpUrl. Not every subset of components forms a valid URI reference; do not silently insert, discard, or normalize data to make one.
 3. Design exact comparison over selected components. Decide the precise relationship between raw component comparison, value() string equality, and domain-specific equivalence.
 
-Possible method families are componentsOnly()/componentsExcept(), valueOnly()/valueExcept(), and equals()/equalsOnly()/equalsExcept(). These names and return types are not accepted yet.
+Possible method families are components()/componentsOnly()/componentsExcept(), valueOnly()/valueExcept(), equals()/equalsOnly()/equalsExcept(), and immutable only()/except() transformations. A generic component accessor may complement individual convenience accessors. An associative array of raw component values is one candidate for structural selection; a string projection and an immutable HttpUrl are distinct possible results. These names, return types, delimiter rules, and invalid-transformation behavior are not accepted yet.
+
+For string projection, consider whether to return a single component without structural delimiters, connect multiple selected components using meaningful separators, or render a URI-style reference. Avoid naive concatenation that loses component boundaries, and avoid changing interpretation merely to construct a valid HttpUrl. URI reconstruction may require a different contract from string projection. The need for a formatting option must be justified by concrete use cases rather than assumed.
+
+Future tests should distinguish a missing optional component, an explicitly empty optional component, an empty path, and a component omitted by selection. They should also cover retaining the path during origin changes, preserving leading and trailing slashes, and preventing a retained component from being reinterpreted as another component. No particular output format or transformation signature is finalized here.
 
 For lossless selection, the numeric port() accessor alone is insufficient: absent, explicitly empty, and leading-zero ports can have different original representations. Excluding userinfo from https://user@example.com:00443/ must not inadvertently rewrite :00443 to :443. Preserve absent vs empty userinfo, query, and fragment where relevant. Investigate the native URI API's raw rendering behavior, including IPv6, before choosing a reconstruction strategy. Determine whether and how original component spellings can be extracted reliably.
 
