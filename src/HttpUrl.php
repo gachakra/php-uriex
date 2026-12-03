@@ -38,10 +38,6 @@ final readonly class HttpUrl implements Stringable {
             throw new InvalidArgumentException('An HTTP URL authority requires a non-empty host.');
         }
 
-        if ($uri->getRawUserInfo() !== null) {
-            throw new InvalidArgumentException('User information is not supported in HTTP URLs.');
-        }
-
         return new self($value, $uri);
     }
 
@@ -68,6 +64,15 @@ final readonly class HttpUrl implements Stringable {
      */
     public function scheme(): ?string {
         return $this->uri->getRawScheme();
+    }
+
+    /**
+     * Return the raw userinfo without its delimiter, or null if absent.
+     *
+     * The returned value may contain sensitive information.
+     */
+    public function userInfo(): ?string {
+        return $this->uri->getRawUserInfo();
     }
 
     /**

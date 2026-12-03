@@ -42,6 +42,7 @@ final class HttpUrlTest extends TestCase {
         self::assertSame($value, (string) $url);
         self::assertSame($scheme !== null, $url->isAbsolute());
         self::assertSame($scheme, $url->scheme());
+        self::assertNull($url->userInfo());
         self::assertSame($host, $url->host());
         self::assertSame($port, $url->port());
         self::assertSame($path, $url->path());
@@ -62,6 +63,26 @@ final class HttpUrlTest extends TestCase {
         yield 'encoded delimiters' => ['/a%2fb?x=%23#%2f', null, null, null, '/a%2fb', 'x=%23', '%2f'];
     }
 
+    #[DataProvider('userInfoProvider')]
+    public function testPreservesUserInfo(string $value, string $userInfo, ?string $scheme): void {
+        $url = HttpUrl::parse($value);
+
+        self::assertSame($value, $url->value());
+        self::assertSame($value, (string) $url);
+        self::assertSame($userInfo, $url->userInfo());
+        self::assertSame($scheme, $url->scheme());
+        self::assertSame('example.com', $url->host());
+    }
+
+    public static function userInfoProvider(): iterable {
+        yield 'username and password' => ['https://user:password@example.com/orders', 'user:password', 'https'];
+        yield 'username only' => ['http://user@example.com', 'user', 'http'];
+        yield 'empty password' => ['https://user:@example.com', 'user:', 'https'];
+        yield 'empty userinfo' => ['https://@example.com', '', 'https'];
+        yield 'encoded delimiters' => ['https://u%40ser:p%3ass@example.com', 'u%40ser:p%3ass', 'https'];
+        yield 'network reference' => ['//user:password@example.com/orders', 'user:password', null];
+    }
+
     #[DataProvider('invalidReferenceProvider')]
     public function testRejectsInvalidOrUnsupportedReferences(string $value): void {
         $this->expectException(InvalidArgumentException::class);
@@ -75,8 +96,8 @@ final class HttpUrlTest extends TestCase {
         yield 'missing authority' => ['https:/orders'];
         yield 'empty authority' => ['https:///orders'];
         yield 'empty network host' => ['///orders'];
-        yield 'userinfo' => ['https://user:password@example.com'];
-        yield 'network userinfo' => ['//user@example.com'];
+        yield 'userinfo without host' => ['https://user@/orders'];
+        yield 'malformed userinfo' => ['https://u%zz@example.com'];
         yield 'unescaped space' => ['/a b'];
         yield 'malformed percent escape' => ['/a%zz'];
         yield 'malformed IP literal' => ['https://[not-an-ip]/'];
