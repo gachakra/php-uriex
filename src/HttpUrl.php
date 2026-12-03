@@ -53,6 +53,32 @@ final readonly class HttpUrl implements Stringable {
     }
 
     /**
+     * Serialize only the original reference; the parsed URI is derived state.
+     *
+     * @return array{raw: string}
+     */
+    public function __serialize(): array {
+        return ['raw' => $this->raw];
+    }
+
+    /**
+     * Reconstruct the parsed URI through the same validation as parse().
+     *
+     * @param array<array-key, mixed> $data
+     * @throws InvalidArgumentException If the serialized reference is invalid.
+     */
+    public function __unserialize(array $data): void {
+        if (!is_string($data['raw'] ?? null)) {
+            throw new InvalidArgumentException('Invalid serialized HTTP URL.');
+        }
+
+        $url = self::parse($data['raw']);
+
+        $this->raw = $url->raw;
+        $this->uri = $url->uri;
+    }
+
+    /**
      * Return whether an HTTP(S) scheme is explicitly present.
      */
     public function isAbsolute(): bool {
@@ -83,7 +109,8 @@ final readonly class HttpUrl implements Stringable {
     }
 
     /**
-     * Return the explicit port as an integer, or null if absent.
+     * Return the explicit port as an integer, or null if absent or empty.
+     * The original port spelling, including leading zeros, is preserved in value().
      */
     public function port(): ?int {
         return $this->uri->getPort();
