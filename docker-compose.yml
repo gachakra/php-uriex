@@ -11,7 +11,21 @@ services:
     volumes:
       - .:/var/www/php-uriex
       - composer-cache:/tmp/composer-cache
-    command: ["sleep", "infinity"]
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        rm -f /tmp/composer-installed
+        composer install --no-interaction --prefer-dist --optimize-autoloader
+        touch /tmp/composer-installed
+        echo "Composer installation complete."
+        exec sleep infinity
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/composer-installed"]
+      interval: 2s
+      timeout: 3s
+      retries: 3
+      start_period: 5m
 
 volumes:
   composer-cache:

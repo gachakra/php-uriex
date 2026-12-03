@@ -61,32 +61,29 @@ Userinfo is preserved as a URI component, not interpreted as authentication cred
 
 ## Development with Docker
 
-The Dockerfile prepares PHP, its extensions, and Composer itself. Project dependencies are installed separately, using Docker Compose, so changing dependencies does not require rebuilding the PHP image.
+The Dockerfile prepares PHP, its extensions, and Composer itself. Docker Compose automatically installs project dependencies when the development container starts.
 
 ```sh
-docker compose build
-docker compose run --rm php composer install --no-interaction
-docker compose run --rm php vendor/bin/phpunit
-```
-
-The project directory is bind-mounted into the container. Composer writes `vendor/` into the local working tree so the host IDE can index dependencies. The Composer download cache is stored in a named volume and reused by subsequent commands; the Composer home and authentication configuration are not mounted.
-
-For an interactive, long-running development container:
-
-```sh
-docker compose up -d
+docker compose up -d --build --wait
 docker compose exec php bash
 ```
 
-Inside the container, use the usual commands:
+The `--wait` option waits until the startup installation succeeds and the container becomes healthy. If Composer fails, the startup command exits instead of leaving a running development service. Inspect startup output with:
 
 ```sh
-composer install
+docker compose logs -f php
+```
+
+The project directory is bind-mounted into the container. Composer writes `vendor/` into the local working tree so the host IDE can index dependencies. The Composer download cache is stored in a named volume and reused across container starts; the Composer home and authentication configuration are not mounted.
+
+Inside the running container, use the usual commands:
+
+```sh
 composer check-platform-reqs
 vendor/bin/phpunit
 ```
 
-The service does not install dependencies automatically. Rerun `composer install` when switching to a branch with different dependencies. Use `composer update` when intentionally updating dependency versions. Rebuild the image when the PHP environment changes.
+Composer installation runs on each container start, not on each shell session. If dependencies change while the container is already running, run `composer install` inside it or restart the service and wait until it is healthy again. Use `composer update` when intentionally updating dependency versions. Rebuild the image when the PHP environment changes.
 
 Stop and remove the development container with `docker compose down`. Add `--volumes` only when you also want to discard the Composer download cache. The local `vendor/` directory is not part of that volume.
 
@@ -107,4 +104,4 @@ Use either the host or the container for dependency installation, making sure th
 
 ## Continuous integration
 
-GitHub Actions runs the main test job directly on PHP 8.5 with Composer 2, including Composer validation, platform and PSR-4 checks, and PHPUnit. A separate Docker job checks that the development image and Compose-based installation and tests work as documented.
+GitHub Actions runs the main test job directly on PHP 8.5 with Composer 2, including Composer validation, platform and PSR-4 checks, and PHPUnit. A separate Docker job checks that the development image installs dependencies at startup, becomes healthy, and runs tests successfully.
