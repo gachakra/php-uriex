@@ -1,24 +1,66 @@
 {
-    "name": "gachakra/php-url-entity",
-    "description": "PHP URL Entity whose components are flexibly controllable. Works on >= PHP 8.0",
+    "name": "notonza/php-uriex",
     "type": "library",
+    "description": "Component-oriented URI manipulation for PHP.",
+    "keywords": [
+        "php",
+        "uri",
+        "url"
+    ],
+    "license": "MIT",
     "require": {
-        "php": "^8.0"
+        "php": "^8.5",
+        "ext-uri": "*"
     },
     "require-dev": {
-        "fzaninotto/faker": "1.9.x-dev",
-        "mockery/mockery": "^1.5",
-        "phpunit/phpunit": "10.0.x-dev",
-        "psy/psysh": "0.11.x-dev",
-        "phpstan/phpstan": "1.4.x-dev",
-        "vimeo/psalm": "4.x-dev"
+        "phpunit/phpunit": "^13.0"
     },
-    "license": "MIT Lisence",
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    },
+    "autoload": {
+        "psr-4": {
+            "Notonza\\PhpUriEx\\": "src/"
+        },
+        "exclude-from-classmap": [
+            "/src/Url.php",
+            "/src/UrlEntity.php",
+            "/src/UrlObject.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "archive": {
+        "exclude": [
+            "/vendor",
+            "/.phpunit.cache",
+            "/.phpunit.result.cache",
+            "/docs/private",
+            "/src/Url.php",
+            "/src/UrlEntity.php",
+            "/src/UrlObject.php",
+            ".env",
+            ".env.*",
+            "auth.json",
+            "/.idea",
+            "/.vscode",
+            "/composer.phar",
+            "/composer.lock",
+            ".DS_Store",
+            "*.iml",
+            "*.iws",
+            "*.ipr",
+            ".phpunit.result.*"
+        ]
+    },
     "authors": [
         {
             "name": "Kangin Kim",
             "email": "gachakra.kangin@notonza.dev"
         }
-    ],
-    "minimum-stability": "dev"
+    ]
 }

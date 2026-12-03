@@ -1,23 +1,17 @@
-# PHP
+/vendor/
+/composer.phar
+/.phpunit.cache/
+/.phpunit.result.cache
+/.idea/
+/.vscode/
+.DS_Store
 .env
+.env.*
+auth.json
+/docs/private/
 
-# Composer
-vendor/
-
-# Docker
-!docker/**/.env
-
-# PHPUnit
-.phpunit.result.*
-
-# IntelliJ project files
+# Legacy IDE and PHPUnit artifacts
 *.iml
 *.iws
 *.ipr
-.idea/
-
-# VS code
-.vscode/
-
-# Mac OS
-.DS_Store
+.phpunit.result.*
