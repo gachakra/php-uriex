@@ -2,14 +2,11 @@ name: php-uriex
 
 x-php-image: &php-image
   image: php-uriex:local-${COMPOSE_PROJECT_NAME}
-  build:
-    context: ./docker/php
-    args:
-      TIMEZONE: Asia/Tokyo
 
 services:
   php:
     <<: *php-image
+    pull_policy: never
     volumes:
       - .:/var/www/php-uriex
     working_dir: /var/www/php-uriex
@@ -24,6 +21,11 @@ services:
 
   composer:
     <<: *php-image
+    build:
+      context: ./docker/php
+      provenance: "disabled=true"
+      args:
+        TIMEZONE: Asia/Tokyo
     environment:
       COMPOSER_CACHE_DIR: /root/.cache/composer
     volumes:
