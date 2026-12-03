@@ -113,7 +113,7 @@ docker compose -p php-uriex-worktree-a up -d --build
 docker compose -p php-uriex-worktree-a exec php vendor/bin/phpunit
 ```
 
-Use the same project name for all subsequent Compose commands for that checkout. Distinct project names isolate the image tags, containers, networks, and Composer cache volumes.
+Use the same project name for all subsequent Compose commands for that checkout. Distinct project names isolate the image tags, containers, networks, and Composer cache volumes. Docker image tags are limited to 128 characters, so the `local-` prefix leaves at most 122 characters for the Compose project name; use `-p` to specify a shorter name if necessary.
 
 On native Linux, files created by the root-running Composer container may be owned by root. If switching to host-side Composer and the generated files are not writable, stop the development service, ensure no Composer operation is running, and restore ownership of the generated files to your local user from the project root:
 
