@@ -104,6 +104,8 @@ docker compose run --rm composer composer check-platform-reqs
 
 Do not run concurrent dependency installations or run tests while dependencies are being modified. The startup dependency condition does not stop an already-running PHP container during later Composer operations. When the PHP environment changes, rebuild the shared image and apply the new image to the services with `docker compose up -d --build`. To build the image separately, use `docker compose build composer`, followed by `docker compose up -d --no-build` to apply it. The PHP service has no separate build configuration. An actual image change may recreate the PHP container and interrupt active shell sessions.
 
+Build provenance attestations are disabled for this local development image to avoid changes to the OCI index digest caused solely by build metadata during otherwise unchanged cached rebuilds. The explicit `provenance: "disabled=true"` setting also works with the Compose 2.40.3 Bake build path, where `provenance: false` can be omitted from the generated Bake configuration. This setting is intended for local development images, not for images published for distribution.
+
 The shared image uses a fixed repository name and includes the Compose project name in its tag (by default, `php-uriex:local-php-uriex`). Compose supplies `COMPOSE_PROJECT_NAME` automatically; no separate environment variable configuration is needed. When working with multiple checkouts or Git worktrees, use a distinct project name for each checkout, for example:
 
 ```sh

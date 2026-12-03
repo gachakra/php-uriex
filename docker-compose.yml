@@ -23,6 +23,7 @@ services:
     <<: *php-image
     build:
       context: ./docker/php
+      provenance: "disabled=true"
       args:
         TIMEZONE: Asia/Tokyo
     environment:
