@@ -59,7 +59,7 @@ Userinfo is preserved as a URI component, not interpreted as authentication cred
 
 ## Development with Docker
 
-The PHP and Composer services use the same PHP 8.5 image, including the URI extension and Composer itself. The Composer service installs project dependencies and exits. When starting a stopped or new PHP development service with `docker compose up`, PHP starts only after Composer completes successfully.
+The PHP and Composer services use the same PHP 8.5 image, including the URI extension and Composer itself. Only the Composer service builds the shared image; the PHP service uses the locally built image without pulling it from a registry. The Composer service installs project dependencies and exits. When starting a stopped or new PHP development service with `docker compose up`, PHP starts only after Composer completes successfully.
 
 ```sh
 docker compose up -d --build --remove-orphans
@@ -102,7 +102,7 @@ docker compose run --rm composer composer validate --strict
 docker compose run --rm composer composer check-platform-reqs
 ```
 
-Do not run concurrent dependency installations or run tests while dependencies are being modified. The startup dependency condition does not stop an already-running PHP container during later Composer operations. Rebuild the image when the PHP environment changes.
+Do not run concurrent dependency installations or run tests while dependencies are being modified. The startup dependency condition does not stop an already-running PHP container during later Composer operations. When the PHP environment changes, rebuild the shared image and apply the new image to the services with `docker compose up -d --build`. To build the image separately, use `docker compose build composer`, followed by `docker compose up -d --no-build` to apply it. The PHP service has no separate build configuration. An actual image change may recreate the PHP container and interrupt active shell sessions.
 
 The shared image uses a fixed repository name and includes the Compose project name in its tag (by default, `php-uriex:local-php-uriex`). Compose supplies `COMPOSE_PROJECT_NAME` automatically; no separate environment variable configuration is needed. When working with multiple checkouts or Git worktrees, use a distinct project name for each checkout, for example:
 
@@ -147,4 +147,4 @@ Use either the host or the container for dependency installation, making sure th
 
 ## Continuous integration
 
-GitHub Actions runs the main test job directly on PHP 8.5 with Composer 2, including Composer validation, platform and PSR-4 checks, and PHPUnit. A separate Docker job checks successful Composer completion, shared dependencies, project-specific image tags, PHPUnit, and that a failed Composer installation blocks PHP startup until dependencies can be installed successfully again.
+GitHub Actions runs the main test job directly on PHP 8.5 with Composer 2, including Composer validation, platform and PSR-4 checks, and PHPUnit. A separate Docker job checks successful Composer completion, shared dependencies, project-specific image tags, single-service build responsibility, shared image IDs, stable PHP container identity across unchanged rebuilds and subsequent starts, PHPUnit, and that a failed Composer installation blocks PHP startup until dependencies can be installed successfully again.

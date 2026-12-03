@@ -62,6 +62,15 @@ jobs:
       - name: Validate Compose configuration
         run: docker compose config --quiet
 
+      - name: Verify single image build responsibility
+        run: |
+          docker compose config --format json | jq -e '
+            (.services.php | has("build") | not) and
+            (.services.php.pull_policy == "never") and
+            (.services.composer | has("build")) and
+            (.services.php.image == .services.composer.image)
+          '
+
       - name: Check image isolation between Compose projects
         run: |
           test "$(docker compose -p php-uriex-worktree-a config --images | sort -u)" = "php-uriex:local-php-uriex-worktree-a"
@@ -87,6 +96,25 @@ jobs:
         run: |
           docker compose run --rm -T composer composer check-platform-reqs
           docker compose exec -T php vendor/bin/phpunit
+
+      - name: Verify shared image and stable PHP container
+        run: |
+          composer_id=$(docker compose ps -a -q composer)
+          php_id=$(docker compose ps -q php)
+          test -n "$composer_id"
+          test -n "$php_id"
+          image_id=$(docker inspect --format '{{.Image}}' "$php_id")
+          test "$image_id" = "$(docker inspect --format '{{.Image}}' "$composer_id")"
+
+          docker compose up -d --no-build
+          test "$php_id" = "$(docker compose ps -q php)"
+
+          docker compose build composer
+          image=$(docker compose config --images | sort -u)
+          test "$image_id" = "$(docker image inspect --format '{{.Id}}' "$image")"
+          docker compose up -d --no-build
+          test "$php_id" = "$(docker compose ps -q php)"
+          test "$image_id" = "$(docker inspect --format '{{.Image}}' "$(docker compose ps -a -q composer)")"
 
       - name: Verify failed Composer installation blocks PHP startup
         run: |
