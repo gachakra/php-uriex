@@ -106,7 +106,7 @@ docker compose run --rm composer composer check-platform-reqs
 
 Do not run concurrent dependency installations or run tests while dependencies are being modified. The startup dependency condition does not stop an already-running PHP container during later Composer operations. Rebuild the image when the PHP environment changes.
 
-The shared image is tagged with the Compose project name (by default, `php-uriex:local`). When working with multiple checkouts or Git worktrees, use a distinct project name for each checkout, for example:
+The shared image uses a fixed repository name and includes the Compose project name in its tag (by default, `php-uriex:local-php-uriex`). Compose supplies `COMPOSE_PROJECT_NAME` automatically; no separate environment variable configuration is needed. When working with multiple checkouts or Git worktrees, use a distinct project name for each checkout, for example:
 
 ```sh
 docker compose -p php-uriex-worktree-a up -d --build
@@ -118,12 +118,17 @@ Use the same project name for all subsequent Compose commands for that checkout.
 On native Linux, files created by the root-running Composer container may be owned by root. If switching to host-side Composer and the generated files are not writable, stop the development service, ensure no Composer operation is running, and restore ownership of the generated files to your local user from the project root:
 
 ```sh
-sudo chown -R "$(id -u):$(id -g)" vendor/
-# If composer.lock exists and is root-owned:
-sudo chown "$(id -u):$(id -g)" composer.lock
+if [ -d vendor ] && [ ! -L vendor ]; then
+    sudo chown -hR -P "$(id -u):$(id -g)" vendor
+fi
+
+# If composer.lock is root-owned:
+if [ -f composer.lock ] && [ ! -L composer.lock ]; then
+    sudo chown -h "$(id -u):$(id -g)" composer.lock
+fi
 ```
 
-Only adjust ownership of the generated files that require it. Docker-based installation may recreate root-owned files; do not change permissions or ownership of the entire checkout.
+Only adjust ownership of the generated files that require it. Do not apply these commands to a symlinked `vendor` directory or `composer.lock`; inspect their targets separately and manage ownership according to that location's policy. The Linux `chown` options above also prevent following symlinks within the real `vendor` directory. Docker-based installation may recreate root-owned files; do not change permissions or ownership of the entire checkout.
 
 Stop the environment with `docker compose down`. Add `--volumes` only when you also want to discard the Composer download cache. The host's `vendor/` directory is not part of that volume.
 

@@ -64,11 +64,15 @@ jobs:
 
       - name: Check image isolation between Compose projects
         run: |
-          test "$(docker compose -p php-uriex-worktree-a config --images | sort -u)" = "php-uriex-worktree-a:local"
-          test "$(docker compose -p php-uriex-worktree-b config --images | sort -u)" = "php-uriex-worktree-b:local"
+          test "$(docker compose -p php-uriex-worktree-a config --images | sort -u)" = "php-uriex:local-php-uriex-worktree-a"
+          test "$(docker compose -p php-uriex-worktree-b config --images | sort -u)" = "php-uriex:local-php-uriex-worktree-b"
+          test "$(docker compose -p worktree- config --images | sort -u)" = "php-uriex:local-worktree-"
 
       - name: Start development environment
         run: docker compose up -d --build --remove-orphans
+
+      - name: Verify image build with a trailing hyphen in the project name
+        run: docker compose -p worktree- build composer
 
       - name: Check Composer completion and shared vendor
         run: |

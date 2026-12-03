@@ -1,7 +1,7 @@
 name: php-uriex
 
 x-php-image: &php-image
-  image: ${COMPOSE_PROJECT_NAME}:local
+  image: php-uriex:local-${COMPOSE_PROJECT_NAME}
   build:
     context: ./docker/php
     args:
