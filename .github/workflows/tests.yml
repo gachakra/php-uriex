@@ -1,0 +1,26 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: docker compose run --rm --build php composer install --no-interaction --prefer-dist
+      - name: Validate Composer configuration
+        run: docker compose run --rm php composer validate --strict
+      - name: Check platform requirements
+        run: docker compose run --rm php composer check-platform-reqs
+      - name: Check PSR-4 autoloading
+        run: docker compose run --rm php composer dump-autoload --optimize --strict-psr
+      - name: Run tests
+        run: docker compose run --rm php vendor/bin/phpunit
