@@ -2,7 +2,7 @@
 
 UriEx stands for URI Extension.
 
-This project is under initial development. The library API is not yet implemented.
+This project is under active development and has not yet been released.
 
 ## Development requirements
 
