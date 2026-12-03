@@ -10,11 +10,6 @@ use Uri\Rfc3986\Uri;
 
 final readonly class HttpUrl implements Stringable {
 
-    private function __construct(
-        private string $raw,
-        private Uri $uri,
-    ) {}
-
     /**
      * Parse an HTTP(S) URL or a relative URI reference for use in an HTTP context.
      *
@@ -46,6 +41,11 @@ final readonly class HttpUrl implements Stringable {
         return new self($value, $uri);
     }
 
+    private function __construct(
+        private string $raw,
+        private Uri $uri,
+    ) {}
+
     /**
      * Return the original URI reference without normalization.
      *
@@ -55,63 +55,6 @@ final readonly class HttpUrl implements Stringable {
      */
     public function value(): string {
         return $this->raw;
-    }
-
-    /**
-     * Return the original URI reference as a string.
-     *
-     * Example:
-     * (string) HttpUrl::parse('https://example.com/orders?'); // 'https://example.com/orders?'
-     */
-    public function __toString(): string {
-        return $this->value();
-    }
-
-    /**
-     * Serialize only the original reference; the parsed URI is derived state.
-     *
-     * Example:
-     * $url = HttpUrl::parse('https://[2001:DB8::1]/');
-     * $url->__serialize(); // ['raw' => 'https://[2001:DB8::1]/']
-     *
-     * @return array{raw: string}
-     */
-    public function __serialize(): array {
-        return ['raw' => $this->raw];
-    }
-
-    /**
-     * Reconstruct the parsed URI through the same validation as parse().
-     *
-     * Example:
-     * $url = HttpUrl::parse('https://[2001:DB8::1]/');
-     * $restored = unserialize(serialize($url));
-     * $restored->host(); // '[2001:DB8::1]'
-     *
-     * @param array<array-key, mixed> $data
-     * @throws InvalidArgumentException If the serialized reference is invalid.
-     */
-    public function __unserialize(array $data): void {
-        if (!is_string($data['raw'] ?? null)) {
-            throw new InvalidArgumentException('Invalid serialized HTTP URL.');
-        }
-
-        $url = self::parse($data['raw']);
-
-        $this->raw = $url->raw;
-        $this->uri = $url->uri;
-    }
-
-    /**
-     * Return whether an HTTP(S) scheme is explicitly present.
-     *
-     * Example:
-     * HttpUrl::parse('https://example.com')->isAbsolute(); // true
-     * HttpUrl::parse('//example.com')->isAbsolute(); // false
-     * HttpUrl::parse('/orders')->isAbsolute(); // false
-     */
-    public function isAbsolute(): bool {
-        return $this->scheme() !== null;
     }
 
     /**
@@ -200,5 +143,62 @@ final readonly class HttpUrl implements Stringable {
      */
     public function fragment(): ?string {
         return $this->uri->getRawFragment();
+    }
+
+    /**
+     * Return whether an HTTP(S) scheme is explicitly present.
+     *
+     * Example:
+     * HttpUrl::parse('https://example.com')->isAbsolute(); // true
+     * HttpUrl::parse('//example.com')->isAbsolute(); // false
+     * HttpUrl::parse('/orders')->isAbsolute(); // false
+     */
+    public function isAbsolute(): bool {
+        return $this->scheme() !== null;
+    }
+
+    /**
+     * Return the original URI reference as a string.
+     *
+     * Example:
+     * (string) HttpUrl::parse('https://example.com/orders?'); // 'https://example.com/orders?'
+     */
+    public function __toString(): string {
+        return $this->value();
+    }
+
+    /**
+     * Serialize only the original reference; the parsed URI is derived state.
+     *
+     * Example:
+     * $url = HttpUrl::parse('https://[2001:DB8::1]/');
+     * $url->__serialize(); // ['raw' => 'https://[2001:DB8::1]/']
+     *
+     * @return array{raw: string}
+     */
+    public function __serialize(): array {
+        return ['raw' => $this->raw];
+    }
+
+    /**
+     * Reconstruct the parsed URI through the same validation as parse().
+     *
+     * Example:
+     * $url = HttpUrl::parse('https://[2001:DB8::1]/');
+     * $restored = unserialize(serialize($url));
+     * $restored->host(); // '[2001:DB8::1]'
+     *
+     * @param array<array-key, mixed> $data
+     * @throws InvalidArgumentException If the serialized reference is invalid.
+     */
+    public function __unserialize(array $data): void {
+        if (!is_string($data['raw'] ?? null)) {
+            throw new InvalidArgumentException('Invalid serialized HTTP URL.');
+        }
+
+        $url = self::parse($data['raw']);
+
+        $this->raw = $url->raw;
+        $this->uri = $url->uri;
     }
 }
