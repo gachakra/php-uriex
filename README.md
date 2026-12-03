@@ -4,8 +4,6 @@ UriEx stands for URI Extension.
 
 This project is under initial development. The library API is not yet implemented.
 
-The original `Url`, `UrlEntity`, and `UrlObject` class skeletons from January 31, 2022 are preserved in `src/` as historical records. They are not part of the current API and are excluded from Composer classmaps, PHPUnit's source scope, and distribution archives.
-
 ## Development requirements
 
 - PHP 8.5 or later with the URI extension
