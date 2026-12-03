@@ -1,12 +1,40 @@
 name: php-uriex
 
+x-php-image: &php-image
+  image: php-uriex:local-${COMPOSE_PROJECT_NAME}
+  build:
+    context: ./docker/php
+    args:
+      TIMEZONE: Asia/Tokyo
+
 services:
   php:
-    build:
-      context: ./docker/php
-      args:
-        TIMEZONE: Asia/Tokyo
+    <<: *php-image
     volumes:
       - .:/var/www/php-uriex
     working_dir: /var/www/php-uriex
-    command: ["sleep", "infinity"]
+    depends_on:
+      composer:
+        condition: service_completed_successfully
+    command:
+      - /bin/bash
+      - -c
+      - |
+        exec tail -f /dev/null
+
+  composer:
+    <<: *php-image
+    environment:
+      COMPOSER_CACHE_DIR: /root/.cache/composer
+    volumes:
+      - .:/var/www/php-uriex
+      - composer-cache:/root/.cache/composer
+    working_dir: /var/www/php-uriex
+    command:
+      - /bin/bash
+      - -c
+      - |
+        exec composer install --optimize-autoloader --no-interaction
+
+volumes:
+  composer-cache:
