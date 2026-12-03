@@ -9,6 +9,7 @@
 /tests export-ignore
 /phpunit.xml export-ignore
 /docs export-ignore
+/AGENTS.md export-ignore
 /examples export-ignore
 
 # Historical class skeletons are not part of the library API.
