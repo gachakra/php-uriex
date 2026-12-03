@@ -1,6 +1,6 @@
 # PHP UriEx
 
-**One URI, many compositions.**
+**One URI, multiple compositions.**
 
 UriEx stands for **URI Extension**, enabling flexible, explicit, and expressive URI manipulation in PHP.
 <br><sup>pronounced: [ "URI-E-X" | "U-ri-ex" | "yuriex" | whatever ]</sup>
