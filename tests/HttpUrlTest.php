@@ -13,7 +13,7 @@ final class HttpUrlTest extends TestCase {
 
     public function testAbsoluteUrlPreservesOriginalComponents(): void {
         $value = 'HTTPS://Example.COM:443/a//b/../%7e/?x=1&x=2#Part';
-        $url = HttpUrl::parse($value);
+        $url   = HttpUrl::parse($value);
 
         self::assertSame($value, $url->value());
         self::assertSame($value, (string) $url);
@@ -28,11 +28,11 @@ final class HttpUrlTest extends TestCase {
 
     #[DataProvider('referenceProvider')]
     public function testReferences(
-        string $value,
+        string  $value,
         ?string $scheme,
         ?string $host,
-        ?int $port,
-        string $path,
+        ?int    $port,
+        string  $path,
         ?string $query,
         ?string $fragment,
     ): void {

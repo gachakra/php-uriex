@@ -10,6 +10,11 @@ use Uri\Rfc3986\Uri;
 
 final readonly class HttpUrl implements Stringable {
 
+    private function __construct(
+        private string $raw,
+        private Uri    $uri,
+    ) {}
+
     /**
      * Parse an HTTP(S) URL or a relative URI reference for use in an HTTP context.
      *
@@ -40,11 +45,6 @@ final readonly class HttpUrl implements Stringable {
 
         return new self($value, $uri);
     }
-
-    private function __construct(
-        private string $raw,
-        private Uri $uri,
-    ) {}
 
     /**
      * Return the original URI reference without normalization.
