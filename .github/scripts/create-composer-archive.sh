@@ -16,7 +16,8 @@ if [[ -e "$output" || -L "$output" ]]; then
     exit 1
 fi
 
-workspace=$(mktemp -d)
+# Keep the verified archive on the destination filesystem for atomic publication.
+workspace=$(mktemp -d "$output_dir/.composer-package.XXXXXX")
 trap 'rm -rf -- "$workspace"' EXIT
 mkdir "$workspace/source" "$workspace/package"
 
@@ -45,5 +46,9 @@ diff -u "$workspace/expected-files.txt" "$workspace/composer-files.txt"
 tar -xf "$workspace/composer-package.tar" -C "$workspace/package"
 diff -qr "$workspace/source" "$workspace/package"
 
-# Publish the local artifact only after all comparisons succeed.
-mv -- "$workspace/composer-package.tar" "$output"
+# Atomically publish the verified archive without replacing any destination.
+# PHP's link() uses the exact destination path, not a directory operand.
+if ! php -r 'exit(@link($argv[1], $argv[2]) ? 0 : 1);' "$workspace/composer-package.tar" "$output"; then
+    echo 'Refusing to publish package: destination exists or hard linking failed' >&2
+    exit 1
+fi

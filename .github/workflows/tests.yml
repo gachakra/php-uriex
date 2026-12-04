@@ -180,6 +180,9 @@ jobs:
           mkdir "$RUNNER_TEMP/release-archive"
           bash .github/scripts/create-composer-archive.sh HEAD "$RUNNER_TEMP/release-archive"
 
+      - name: Verify concurrent archive publication
+        run: bash .github/scripts/test-composer-archive-publication.sh
+
   docker:
     name: Docker development environment
     runs-on: ubuntu-latest
