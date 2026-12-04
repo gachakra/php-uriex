@@ -1,8 +1,14 @@
 # PHP UriEx
 
-UriEx stands for URI Extension.
+**One URI, multiple compositions.**
 
-This project is under initial development. The initial `HttpUri` API is available; component selection, comparison, and composition are not yet implemented.
+UriEx stands for **URI Extension**, enabling flexible, explicit, and expressive URI manipulation in PHP.
+<br><sup>pronounced: [ "URI-E-X" | "U-ri-ex" | "yuriex" | whatever ]</sup>
+<br>
+
+Immutable URI objects, component-level operations, and structured composition for PHP >= 8.5.
+
+This project is under active development and has not yet been released. The initial `HttpUri` API is available; component selection, comparison, and composition are not yet implemented.
 
 ## HttpUri
 
@@ -150,3 +156,5 @@ Use either the host or the container for dependency installation, making sure th
 ## Continuous integration
 
 GitHub Actions runs the main test job directly on PHP 8.5 with Composer 2, including Composer validation, platform and PSR-4 checks, and PHPUnit. A separate Docker job checks successful Composer completion, shared dependencies, project-specific image tags, single-service build responsibility, shared image IDs, stable PHP container identity across unchanged rebuilds and subsequent starts, PHPUnit, and that a failed Composer installation blocks PHP startup until dependencies can be installed successfully again.
+
+I call it ゆりえ
