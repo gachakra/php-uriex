@@ -35,11 +35,14 @@ jobs:
       - name: Check URI extension
         run: php --ri uri
 
-      - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist --no-progress
-
       - name: Validate Composer configuration
         run: composer validate --strict
+
+      - name: Audit locked dependencies
+        run: composer --no-plugins --no-scripts audit --locked
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Check platform requirements and PSR-4 autoloading
         run: |
