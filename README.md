@@ -1,30 +1,36 @@
 # PHP UriEx
 
-UriEx stands for URI Extension.
+**One URI, multiple compositions.**
 
-This project is under initial development. The initial `HttpUrl` API is available; component selection, comparison, and composition are not yet implemented.
+UriEx stands for **URI Extension**, enabling flexible, explicit, and expressive URI manipulation in PHP.
+<br><sup>pronounced: [ "URI-E-X" | "U-ri-ex" | "yuriex" | whatever ]</sup>
+<br>
 
-## HttpUrl
+Immutable URI objects, component-level operations, and structured composition for PHP >= 8.5.
+
+This project is under active development and has not yet been released. The initial `HttpUri` API is available; component selection, comparison, and composition are not yet implemented.
+
+## HttpUri
 
 An immutable value object for HTTP and HTTPS URLs and relative URI references in an HTTP context. It composes PHP's native `Uri\Rfc3986\Uri` parser without resolving relative references or normalizing the original string.
 
 ```php
-use Notonza\PhpUriEx\HttpUrl;
+use Notonza\PhpUriEx\HttpUri;
 
-$url = HttpUrl::parse('https://example.com/orders/?page=2#top');
+$uri = HttpUri::parse('https://example.com/orders/?page=2#top');
 
-$url->value();      // 'https://example.com/orders/?page=2#top'
-(string) $url;      // 'https://example.com/orders/?page=2#top'
-$url->scheme();     // 'https'
-$url->userInfo();   // null
-$url->host();       // 'example.com'
-$url->port();       // null
-$url->path();       // '/orders/'
-$url->query();      // 'page=2'
-$url->fragment();   // 'top'
-$url->isAbsolute(); // true
+$uri->value();      // 'https://example.com/orders/?page=2#top'
+(string) $uri;      // 'https://example.com/orders/?page=2#top'
+$uri->scheme();     // 'https'
+$uri->userInfo();   // null
+$uri->host();       // 'example.com'
+$uri->port();       // null
+$uri->path();       // '/orders/'
+$uri->query();      // 'page=2'
+$uri->fragment();   // 'top'
+$uri->isAbsolute(); // true
 
-$reference = HttpUrl::parse('/orders?');
+$reference = HttpUri::parse('/orders?');
 $reference->isAbsolute(); // false
 $reference->query();      // ''
 ```
@@ -40,10 +46,10 @@ PHP serialization stores only the original URI reference. Unserialization parses
 ### Userinfo
 
 ```php
-$url = HttpUrl::parse('https://user:password@example.com/orders');
+$uri = HttpUri::parse('https://user:password@example.com/orders');
 
-$url->userInfo(); // 'user:password'
-$url->host();     // 'example.com'
+$uri->userInfo(); // 'user:password'
+$uri->host();     // 'example.com'
 ```
 
 Userinfo is preserved as a URI component, not interpreted as authentication credentials. Its presence does not imply that the reference is suitable for an HTTP request. [RFC 9110 §4.2.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4) prohibits generating userinfo in HTTP message target URIs or field values and recommends rejecting userinfo in untrusted HTTP(S) references before use.
@@ -150,3 +156,5 @@ Use either the host or the container for dependency installation, making sure th
 ## Continuous integration
 
 GitHub Actions runs the main test job directly on PHP 8.5 with Composer 2, including Composer validation, platform and PSR-4 checks, and PHPUnit. A separate Docker job checks successful Composer completion, shared dependencies, project-specific image tags, single-service build responsibility, shared image IDs, stable PHP container identity across unchanged rebuilds and subsequent starts, PHPUnit, and that a failed Composer installation blocks PHP startup until dependencies can be installed successfully again.
+
+I call it ゆりえ

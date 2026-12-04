@@ -113,7 +113,7 @@ jobs:
             src/error_log src/.DS_Store; do
             git -C "$fixture" check-ignore --no-index --quiet "$path"
           done
-          for path in composer.lock composer.json LICENSE README.md src/.gitkeep src/HttpUrl.php; do
+          for path in composer.lock composer.json LICENSE README.md src/.gitkeep src/HttpUri.php; do
             if git -C "$fixture" check-ignore --no-index --quiet "$path"; then
               echo "Unexpected ignored public or development file: $path"
               exit 1
