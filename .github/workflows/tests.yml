@@ -52,6 +52,137 @@ jobs:
       - name: Run tests
         run: vendor/bin/phpunit
 
+      - name: Verify distribution archive
+        run: |
+          git ls-files --error-unmatch composer.lock > /dev/null
+          if git check-ignore --no-index --quiet composer.lock; then
+            echo 'composer.lock must remain tracked and not ignored'
+            exit 1
+          fi
+          git archive --format=tar HEAD > "$RUNNER_TEMP/package.tar"
+          {
+            git ls-files -- src
+            printf '%s\n' composer.json LICENSE README.md
+          } | LC_ALL=C sort > "$RUNNER_TEMP/expected-files.txt"
+          tar -tf "$RUNNER_TEMP/package.tar" | sed '/\/$/d' |
+            LC_ALL=C sort > "$RUNNER_TEMP/archive-files.txt"
+          diff -u "$RUNNER_TEMP/expected-files.txt" "$RUNNER_TEMP/archive-files.txt"
+
+      - name: Verify Composer archive after tests
+        run: |
+          composer archive --format=tar --dir="$RUNNER_TEMP" --file=composer-package
+          tar -tf "$RUNNER_TEMP/composer-package.tar" | sed '/\/$/d; s|^\./||' |
+            LC_ALL=C sort > "$RUNNER_TEMP/composer-archive-files.txt"
+          diff -u "$RUNNER_TEMP/expected-files.txt" "$RUNNER_TEMP/composer-archive-files.txt"
+          mkdir "$RUNNER_TEMP/git-export" "$RUNNER_TEMP/composer-export"
+          tar -xf "$RUNNER_TEMP/package.tar" -C "$RUNNER_TEMP/git-export"
+          tar -xf "$RUNNER_TEMP/composer-package.tar" -C "$RUNNER_TEMP/composer-export"
+          diff -qr "$RUNNER_TEMP/git-export" "$RUNNER_TEMP/composer-export"
+
+      - name: Verify archive exclusions with synthetic local files
+        run: |
+          fixture=$(mktemp -d "$RUNNER_TEMP/archive-fixture.XXXXXX")
+          trap 'rm -rf "$fixture"' EXIT
+          git checkout-index --all --prefix="$fixture/"
+          git -C "$fixture" init --quiet
+          git -C "$fixture" add --force --all
+          git -C "$fixture" -c user.name='Archive fixture' \
+            -c user.email=archive@example.invalid -c commit.gpgsign=false \
+            commit --quiet -m 'Clean archive fixture'
+
+          # Use only synthetic data in an isolated copy, never real local credentials.
+          for path in \
+            .env .env.local auth.json docs/private/notes.md \
+            .idea/workspace.xml .vscode/settings.json .DS_Store Thumbs.db \
+            vendor/fixture.php composer.phar .phpunit.cache/result \
+            .phpunit.result.cache coverage/index.html php_errors.log error_log \
+            docker/php/.env local-notes.txt .local-metadata .review-config/notes.txt \
+            src/.env src/.env.local src/auth.json src/.idea/workspace.xml \
+            src/error_log src/fixture.log src/.DS_Store; do
+            test ! -e "$fixture/$path"
+            mkdir -p "$(dirname "$fixture/$path")"
+            printf '{}\n' > "$fixture/$path"
+          done
+
+          # Verify the ignore rules before deliberately overriding them.
+          for path in .env .env.local auth.json docs/private/notes.md \
+            .idea/workspace.xml .vscode/settings.json .DS_Store Thumbs.db \
+            vendor/fixture.php composer.phar .phpunit.cache/result \
+            .phpunit.result.cache coverage/index.html php_errors.log error_log \
+            docker/php/.env src/.env src/auth.json src/.idea/workspace.xml \
+            src/error_log src/.DS_Store; do
+            git -C "$fixture" check-ignore --no-index --quiet "$path"
+          done
+          for path in composer.lock composer.json LICENSE README.md src/.gitkeep src/HttpUrl.php; do
+            if git -C "$fixture" check-ignore --no-index --quiet "$path"; then
+              echo "Unexpected ignored public or development file: $path"
+              exit 1
+            fi
+          done
+
+          # Force-track the fixtures in a separate index to exercise Git Archive
+          # even when local files were accidentally staged despite .gitignore.
+          git -C "$fixture" add --force --all
+          tree=$(git -C "$fixture" write-tree)
+          git -C "$fixture" archive --format=tar "$tree" > "$RUNNER_TEMP/fixture-git.tar"
+          tar -tf "$RUNNER_TEMP/fixture-git.tar" | sed '/\/$/d' |
+            LC_ALL=C sort > "$RUNNER_TEMP/fixture-git-files.txt"
+          diff -u "$RUNNER_TEMP/expected-files.txt" "$RUNNER_TEMP/fixture-git-files.txt"
+
+          # Test Composer's own exclusions independently, before adding arbitrary
+          # local files inside the allowed source directory.
+          printf '{}\n' > "$fixture/untracked-local.txt"
+          printf '{}\n' > "$fixture/.env.untracked"
+          printf '{}\n' > "$fixture/.untracked-metadata"
+          mkdir "$fixture/.untracked-config"
+          printf '{}\n' > "$fixture/.untracked-config/notes.txt"
+          (
+            cd "$fixture"
+            COMPOSER_ROOT_VERSION=dev-main composer --no-plugins --no-scripts archive \
+              --format=tar --dir="$RUNNER_TEMP" --file=fixture-composer
+          )
+          tar -tf "$RUNNER_TEMP/fixture-composer.tar" | sed '/\/$/d; s|^\./||' |
+            LC_ALL=C sort > "$RUNNER_TEMP/fixture-composer-files.txt"
+          diff -u "$RUNNER_TEMP/expected-files.txt" "$RUNNER_TEMP/fixture-composer-files.txt"
+
+          # Arbitrary ignored and untracked source files are not constrained by
+          # Composer's path filters. The supported helper packages a commit instead.
+          for path in src/local-tool.php src/local-ignored.txt src/local-staged.php; do
+            test ! -e "$fixture/$path"
+            printf 'synthetic local file\n' > "$fixture/$path"
+          done
+          printf '/src/local-ignored.txt\n' >> "$fixture/.git/info/exclude"
+          git -C "$fixture" check-ignore --quiet src/local-ignored.txt
+          if git -C "$fixture" check-ignore --quiet src/local-tool.php; then
+            echo 'Expected the local tool fixture to be unignored'
+            exit 1
+          fi
+          test -z "$(git -C "$fixture" ls-files -- src/local-tool.php src/local-ignored.txt)"
+          printf '\nSynthetic working-tree edit.\n' >> "$fixture/README.md"
+          git -C "$fixture" add -- README.md src/local-staged.php
+          printf '\nSynthetic unstaged edit.\n' >> "$fixture/README.md"
+
+          mkdir "$RUNNER_TEMP/fixture-release" "$RUNNER_TEMP/fixture-expected" "$RUNNER_TEMP/fixture-actual"
+          (
+            cd "$fixture"
+            bash "$GITHUB_WORKSPACE/.github/scripts/create-composer-archive.sh" \
+              HEAD "$RUNNER_TEMP/fixture-release"
+          )
+          tar -tf "$RUNNER_TEMP/fixture-release/composer-package.tar" | sed '/\/$/d; s|^\./||' |
+            LC_ALL=C sort > "$RUNNER_TEMP/fixture-release-files.txt"
+          diff -u "$RUNNER_TEMP/expected-files.txt" "$RUNNER_TEMP/fixture-release-files.txt"
+          git archive --format=tar HEAD | tar -xf - -C "$RUNNER_TEMP/fixture-expected"
+          tar -xf "$RUNNER_TEMP/fixture-release/composer-package.tar" -C "$RUNNER_TEMP/fixture-actual"
+          diff -qr "$RUNNER_TEMP/fixture-expected" "$RUNNER_TEMP/fixture-actual"
+
+      - name: Verify commit-based Composer package
+        run: |
+          mkdir "$RUNNER_TEMP/release-archive"
+          bash .github/scripts/create-composer-archive.sh HEAD "$RUNNER_TEMP/release-archive"
+
+      - name: Verify concurrent archive publication
+        run: bash .github/scripts/test-composer-archive-publication.sh
+
   docker:
     name: Docker development environment
     runs-on: ubuntu-latest

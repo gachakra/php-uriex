@@ -1,13 +1,25 @@
-# Development-only files are excluded from distribution archives.
-/.github export-ignore
-/.gitignore export-ignore
-/.gitattributes export-ignore
-/docker export-ignore
-/docker-compose.yml export-ignore
-/composer.phar export-ignore
-/composer.lock export-ignore
-/tests export-ignore
-/phpunit.xml export-ignore
-/docs export-ignore
-/AGENTS.md export-ignore
-/examples export-ignore
+# Only the public library and package metadata belong in distribution archives.
+/* export-ignore
+/src -export-ignore
+/composer.json -export-ignore
+/LICENSE -export-ignore
+/README.md -export-ignore
+
+# Local artifacts must also be excluded within otherwise allowed directories.
+.env export-ignore
+.env.* export-ignore
+auth.json export-ignore
+.idea export-ignore
+.vscode export-ignore
+*.iml export-ignore
+*.iws export-ignore
+*.ipr export-ignore
+.DS_Store export-ignore
+Thumbs.db export-ignore
+vendor export-ignore
+composer.phar export-ignore
+.phpunit.cache export-ignore
+.phpunit.result.* export-ignore
+coverage export-ignore
+*.log export-ignore
+error_log export-ignore
