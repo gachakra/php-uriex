@@ -1,17 +1,29 @@
-/vendor/
+# Composer
+vendor/
 /composer.phar
+
+# PHPUnit
 /.phpunit.cache/
-/.phpunit.result.cache
-/.idea/
-/.vscode/
-.DS_Store
+.phpunit.result.*
+/coverage/
+
+# Local configuration and credentials
 .env
 .env.*
 auth.json
 /docs/private/
 
-# Legacy IDE and PHPUnit artifacts
+# Logs
+php_errors.log
+error_log
+
+# IDE
+.idea/
+.vscode/
 *.iml
 *.iws
 *.ipr
-.phpunit.result.*
+
+# OS
+.DS_Store
+Thumbs.db
