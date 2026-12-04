@@ -6,7 +6,7 @@ UriEx stands for **URI Extension**, enabling flexible, explicit, and expressive 
 <br><sup>pronounced: [ "URI-E-X" | "U-ri-ex" | "yuriex" | whatever ]</sup>
 <br>
 
-Immutable URI objects and component-level access for PHP >= 8.5, with structured composition planned.
+Immutable URI objects, component-level operations, and structured composition for PHP >= 8.5.
 
 This project is under active development and has not yet been released. The initial `HttpUri` API is available; component selection, comparison, and composition are not yet implemented.
 
