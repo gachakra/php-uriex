@@ -5,25 +5,25 @@ declare(strict_types=1);
 namespace Tests;
 
 use InvalidArgumentException;
-use Notonza\PhpUriEx\HttpUrl;
+use Notonza\PhpUriEx\HttpUri;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-final class HttpUrlTest extends TestCase {
+final class HttpUriTest extends TestCase {
 
     public function testAbsoluteUrlPreservesOriginalComponents(): void {
         $value = 'HTTPS://Example.COM:443/a//b/../%7e/?x=1&x=2#Part';
-        $url   = HttpUrl::parse($value);
+        $uri   = HttpUri::parse($value);
 
-        self::assertSame($value, $url->value());
-        self::assertSame($value, (string) $url);
-        self::assertTrue($url->isAbsolute());
-        self::assertSame('HTTPS', $url->scheme());
-        self::assertSame('Example.COM', $url->host());
-        self::assertSame(443, $url->port());
-        self::assertSame('/a//b/../%7e/', $url->path());
-        self::assertSame('x=1&x=2', $url->query());
-        self::assertSame('Part', $url->fragment());
+        self::assertSame($value, $uri->value());
+        self::assertSame($value, (string) $uri);
+        self::assertTrue($uri->isAbsolute());
+        self::assertSame('HTTPS', $uri->scheme());
+        self::assertSame('Example.COM', $uri->host());
+        self::assertSame(443, $uri->port());
+        self::assertSame('/a//b/../%7e/', $uri->path());
+        self::assertSame('x=1&x=2', $uri->query());
+        self::assertSame('Part', $uri->fragment());
     }
 
     #[DataProvider('referenceProvider')]
@@ -36,18 +36,18 @@ final class HttpUrlTest extends TestCase {
         ?string $query,
         ?string $fragment,
     ): void {
-        $url = HttpUrl::parse($value);
+        $uri = HttpUri::parse($value);
 
-        self::assertSame($value, $url->value());
-        self::assertSame($value, (string) $url);
-        self::assertSame($scheme !== null, $url->isAbsolute());
-        self::assertSame($scheme, $url->scheme());
-        self::assertNull($url->userInfo());
-        self::assertSame($host, $url->host());
-        self::assertSame($port, $url->port());
-        self::assertSame($path, $url->path());
-        self::assertSame($query, $url->query());
-        self::assertSame($fragment, $url->fragment());
+        self::assertSame($value, $uri->value());
+        self::assertSame($value, (string) $uri);
+        self::assertSame($scheme !== null, $uri->isAbsolute());
+        self::assertSame($scheme, $uri->scheme());
+        self::assertNull($uri->userInfo());
+        self::assertSame($host, $uri->host());
+        self::assertSame($port, $uri->port());
+        self::assertSame($path, $uri->path());
+        self::assertSame($query, $uri->query());
+        self::assertSame($fragment, $uri->fragment());
     }
 
     public static function referenceProvider(): iterable {
@@ -68,13 +68,13 @@ final class HttpUrlTest extends TestCase {
 
     #[DataProvider('userInfoProvider')]
     public function testPreservesUserInfo(string $value, string $userInfo, ?string $scheme): void {
-        $url = HttpUrl::parse($value);
+        $uri = HttpUri::parse($value);
 
-        self::assertSame($value, $url->value());
-        self::assertSame($value, (string) $url);
-        self::assertSame($userInfo, $url->userInfo());
-        self::assertSame($scheme, $url->scheme());
-        self::assertSame('example.com', $url->host());
+        self::assertSame($value, $uri->value());
+        self::assertSame($value, (string) $uri);
+        self::assertSame($userInfo, $uri->userInfo());
+        self::assertSame($scheme, $uri->scheme());
+        self::assertSame('example.com', $uri->host());
     }
 
     public static function userInfoProvider(): iterable {
@@ -88,23 +88,23 @@ final class HttpUrlTest extends TestCase {
 
     #[DataProvider('serializationProvider')]
     public function testSerializationPreservesOriginalComponents(string $value): void {
-        $url = HttpUrl::parse($value);
+        $uri = HttpUri::parse($value);
 
-        self::assertSame(['raw' => $value], $url->__serialize());
+        self::assertSame(['raw' => $value], $uri->__serialize());
 
-        $restored = unserialize(serialize($url));
+        $restored = unserialize(serialize($uri));
 
-        self::assertInstanceOf(HttpUrl::class, $restored);
+        self::assertInstanceOf(HttpUri::class, $restored);
         self::assertSame($value, $restored->value());
-        self::assertSame((string) $url, (string) $restored);
-        self::assertSame($url->isAbsolute(), $restored->isAbsolute());
-        self::assertSame($url->scheme(), $restored->scheme());
-        self::assertSame($url->userInfo(), $restored->userInfo());
-        self::assertSame($url->host(), $restored->host());
-        self::assertSame($url->port(), $restored->port());
-        self::assertSame($url->path(), $restored->path());
-        self::assertSame($url->query(), $restored->query());
-        self::assertSame($url->fragment(), $restored->fragment());
+        self::assertSame((string) $uri, (string) $restored);
+        self::assertSame($uri->isAbsolute(), $restored->isAbsolute());
+        self::assertSame($uri->scheme(), $restored->scheme());
+        self::assertSame($uri->userInfo(), $restored->userInfo());
+        self::assertSame($uri->host(), $restored->host());
+        self::assertSame($uri->port(), $restored->port());
+        self::assertSame($uri->path(), $restored->path());
+        self::assertSame($uri->query(), $restored->query());
+        self::assertSame($uri->fragment(), $restored->fragment());
     }
 
     public static function serializationProvider(): iterable {
@@ -116,11 +116,11 @@ final class HttpUrlTest extends TestCase {
 
     #[DataProvider('invalidSerializedDataProvider')]
     public function testRejectsInvalidSerializedData(array $data): void {
-        $url = (new \ReflectionClass(HttpUrl::class))->newInstanceWithoutConstructor();
+        $uri = (new \ReflectionClass(HttpUri::class))->newInstanceWithoutConstructor();
 
         $this->expectException(InvalidArgumentException::class);
 
-        $url->__unserialize($data);
+        $uri->__unserialize($data);
     }
 
     public static function invalidSerializedDataProvider(): iterable {
@@ -134,7 +134,7 @@ final class HttpUrlTest extends TestCase {
     public function testRejectsInvalidOrUnsupportedReferences(string $value): void {
         $this->expectException(InvalidArgumentException::class);
 
-        HttpUrl::parse($value);
+        HttpUri::parse($value);
     }
 
     public static function invalidReferenceProvider(): iterable {

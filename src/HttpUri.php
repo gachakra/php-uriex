@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use Stringable;
 use Uri\Rfc3986\Uri;
 
-final readonly class HttpUrl implements Stringable {
+final readonly class HttpUri implements Stringable {
 
     private function __construct(
         #[\SensitiveParameter]
@@ -22,9 +22,9 @@ final readonly class HttpUrl implements Stringable {
      * URI arguments are redacted in this library's exception trace frames, not in caller-owned frames.
      *
      * Example:
-     * HttpUrl::parse('https://example.com/orders'); // HttpUrl
-     * HttpUrl::parse('/orders'); // HttpUrl
-     * HttpUrl::parse('ftp://example.com'); // throws InvalidArgumentException
+     * HttpUri::parse('https://example.com/orders'); // HttpUri
+     * HttpUri::parse('/orders'); // HttpUri
+     * HttpUri::parse('ftp://example.com'); // throws InvalidArgumentException
      *
      * @throws InvalidArgumentException If the reference is malformed or unsupported.
      */
@@ -59,7 +59,7 @@ final readonly class HttpUrl implements Stringable {
      * Return the original URI reference without normalization.
      *
      * Example:
-     * HttpUrl::parse('HTTPS://Example.COM:00443/orders?')->value();
+     * HttpUri::parse('HTTPS://Example.COM:00443/orders?')->value();
      * // 'HTTPS://Example.COM:00443/orders?'
      */
     public function value(): string {
@@ -70,8 +70,8 @@ final readonly class HttpUrl implements Stringable {
      * Return the raw scheme, or null if absent.
      *
      * Example:
-     * HttpUrl::parse('HTTPS://example.com')->scheme(); // 'HTTPS'
-     * HttpUrl::parse('/orders')->scheme(); // null
+     * HttpUri::parse('HTTPS://example.com')->scheme(); // 'HTTPS'
+     * HttpUri::parse('/orders')->scheme(); // null
      */
     public function scheme(): ?string {
         return $this->uri->getRawScheme();
@@ -83,9 +83,9 @@ final readonly class HttpUrl implements Stringable {
      * The returned value may contain sensitive information.
      *
      * Example:
-     * HttpUrl::parse('https://user:password@example.com')->userInfo(); // 'user:password'
-     * HttpUrl::parse('https://@example.com')->userInfo(); // ''
-     * HttpUrl::parse('https://example.com')->userInfo(); // null
+     * HttpUri::parse('https://user:password@example.com')->userInfo(); // 'user:password'
+     * HttpUri::parse('https://@example.com')->userInfo(); // ''
+     * HttpUri::parse('https://example.com')->userInfo(); // null
      */
     public function userInfo(): ?string {
         return $this->uri->getRawUserInfo();
@@ -95,9 +95,9 @@ final readonly class HttpUrl implements Stringable {
      * Return the raw host, or null if absent.
      *
      * Example:
-     * HttpUrl::parse('https://Example.COM:8443')->host(); // 'Example.COM'
-     * HttpUrl::parse('https://[2001:DB8::1]/')->host(); // '[2001:DB8::1]'
-     * HttpUrl::parse('/orders')->host(); // null
+     * HttpUri::parse('https://Example.COM:8443')->host(); // 'Example.COM'
+     * HttpUri::parse('https://[2001:DB8::1]/')->host(); // '[2001:DB8::1]'
+     * HttpUri::parse('/orders')->host(); // null
      */
     public function host(): ?string {
         return $this->uri->getRawHost();
@@ -108,11 +108,11 @@ final readonly class HttpUrl implements Stringable {
      * The original port spelling, including leading zeros, is preserved in value().
      *
      * Example:
-     * HttpUrl::parse('https://example.com:8443')->port(); // 8443
-     * HttpUrl::parse('https://example.com:00443')->port(); // 443
-     * HttpUrl::parse('https://example.com:0')->port(); // 0
-     * HttpUrl::parse('https://example.com:')->port(); // null
-     * HttpUrl::parse('https://example.com')->port(); // null
+     * HttpUri::parse('https://example.com:8443')->port(); // 8443
+     * HttpUri::parse('https://example.com:00443')->port(); // 443
+     * HttpUri::parse('https://example.com:0')->port(); // 0
+     * HttpUri::parse('https://example.com:')->port(); // null
+     * HttpUri::parse('https://example.com')->port(); // null
      */
     public function port(): ?int {
         return $this->uri->getPort();
@@ -122,9 +122,9 @@ final readonly class HttpUrl implements Stringable {
      * Return the raw path, including any trailing slash.
      *
      * Example:
-     * HttpUrl::parse('https://example.com/orders/')->path(); // '/orders/'
-     * HttpUrl::parse('/a//b/%7e')->path(); // '/a//b/%7e'
-     * HttpUrl::parse('https://example.com')->path(); // ''
+     * HttpUri::parse('https://example.com/orders/')->path(); // '/orders/'
+     * HttpUri::parse('/a//b/%7e')->path(); // '/a//b/%7e'
+     * HttpUri::parse('https://example.com')->path(); // ''
      */
     public function path(): string {
         return $this->uri->getRawPath();
@@ -134,9 +134,9 @@ final readonly class HttpUrl implements Stringable {
      * Return the raw query without its delimiter, or null if absent.
      *
      * Example:
-     * HttpUrl::parse('/orders?page=2&page=3')->query(); // 'page=2&page=3'
-     * HttpUrl::parse('/orders?')->query(); // ''
-     * HttpUrl::parse('/orders')->query(); // null
+     * HttpUri::parse('/orders?page=2&page=3')->query(); // 'page=2&page=3'
+     * HttpUri::parse('/orders?')->query(); // ''
+     * HttpUri::parse('/orders')->query(); // null
      */
     public function query(): ?string {
         return $this->uri->getRawQuery();
@@ -146,9 +146,9 @@ final readonly class HttpUrl implements Stringable {
      * Return the raw fragment without its delimiter, or null if absent.
      *
      * Example:
-     * HttpUrl::parse('/orders#top')->fragment(); // 'top'
-     * HttpUrl::parse('/orders#')->fragment(); // ''
-     * HttpUrl::parse('/orders')->fragment(); // null
+     * HttpUri::parse('/orders#top')->fragment(); // 'top'
+     * HttpUri::parse('/orders#')->fragment(); // ''
+     * HttpUri::parse('/orders')->fragment(); // null
      */
     public function fragment(): ?string {
         return $this->uri->getRawFragment();
@@ -158,9 +158,9 @@ final readonly class HttpUrl implements Stringable {
      * Return whether an HTTP(S) scheme is explicitly present.
      *
      * Example:
-     * HttpUrl::parse('https://example.com')->isAbsolute(); // true
-     * HttpUrl::parse('//example.com')->isAbsolute(); // false
-     * HttpUrl::parse('/orders')->isAbsolute(); // false
+     * HttpUri::parse('https://example.com')->isAbsolute(); // true
+     * HttpUri::parse('//example.com')->isAbsolute(); // false
+     * HttpUri::parse('/orders')->isAbsolute(); // false
      */
     public function isAbsolute(): bool {
         return $this->scheme() !== null;
@@ -170,7 +170,7 @@ final readonly class HttpUrl implements Stringable {
      * Return the original URI reference as a string.
      *
      * Example:
-     * (string) HttpUrl::parse('https://example.com/orders?'); // 'https://example.com/orders?'
+     * (string) HttpUri::parse('https://example.com/orders?'); // 'https://example.com/orders?'
      */
     public function __toString(): string {
         return $this->value();
@@ -181,8 +181,8 @@ final readonly class HttpUrl implements Stringable {
      * The serialized value may contain sensitive information and is not redacted.
      *
      * Example:
-     * $url = HttpUrl::parse('https://[2001:DB8::1]/');
-     * $url->__serialize(); // ['raw' => 'https://[2001:DB8::1]/']
+     * $uri = HttpUri::parse('https://[2001:DB8::1]/');
+     * $uri->__serialize(); // ['raw' => 'https://[2001:DB8::1]/']
      *
      * @return array{raw: string}
      */
@@ -195,8 +195,8 @@ final readonly class HttpUrl implements Stringable {
      * Redaction applies to this method's arguments, not to PHP's unserialize() caller frame.
      *
      * Example:
-     * $url = HttpUrl::parse('https://[2001:DB8::1]/');
-     * $restored = unserialize(serialize($url));
+     * $uri = HttpUri::parse('https://[2001:DB8::1]/');
+     * $restored = unserialize(serialize($uri));
      * $restored->host(); // '[2001:DB8::1]'
      *
      * @param array<array-key, mixed> $data
@@ -207,9 +207,9 @@ final readonly class HttpUrl implements Stringable {
             throw new InvalidArgumentException('Invalid serialized HTTP URL.');
         }
 
-        $url = self::parse($data['raw']);
+        $uri = self::parse($data['raw']);
 
-        $this->raw = $url->raw;
-        $this->uri = $url->uri;
+        $this->raw = $uri->raw;
+        $this->uri = $uri->uri;
     }
 }

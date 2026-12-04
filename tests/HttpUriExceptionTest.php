@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Tests;
 
 use InvalidArgumentException;
-use Notonza\PhpUriEx\HttpUrl;
+use Notonza\PhpUriEx\HttpUri;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use SensitiveParameterValue;
 use Uri\Rfc3986\Uri;
 
-final class HttpUrlExceptionTest extends TestCase {
+final class HttpUriExceptionTest extends TestCase {
 
     private string $originalIgnoreArgs;
 
@@ -38,7 +38,7 @@ final class HttpUrlExceptionTest extends TestCase {
 
         foreach ($references as [$value, $message]) {
             try {
-                HttpUrl::parse($value);
+                HttpUri::parse($value);
                 self::fail('Expected InvalidArgumentException.');
             } catch (InvalidArgumentException $exception) {
                 self::assertSame($message, $exception->getMessage());
@@ -55,10 +55,10 @@ final class HttpUrlExceptionTest extends TestCase {
         ];
 
         foreach ($inputs as [$data, $expectedFrames]) {
-            $url = (new ReflectionClass(HttpUrl::class))->newInstanceWithoutConstructor();
+            $uri = (new ReflectionClass(HttpUri::class))->newInstanceWithoutConstructor();
 
             try {
-                $url->__unserialize($data);
+                $uri->__unserialize($data);
                 self::fail('Expected InvalidArgumentException.');
             } catch (InvalidArgumentException $exception) {
                 $this->assertRedactedTrace($exception, $expectedFrames);
@@ -67,12 +67,12 @@ final class HttpUrlExceptionTest extends TestCase {
     }
 
     public function testNativeUnserializeRedactsLibraryFrames(): void {
-        $class   = HttpUrl::class;
+        $class   = HttpUri::class;
         $value   = "https://fixture-user:fixture-pass@example.com/?key=fixture-query\0";
         $payload = sprintf('O:%d:"%s":1:{s:3:"raw";%s}', strlen($class), $class, serialize($value));
 
         try {
-            unserialize($payload, ['allowed_classes' => [HttpUrl::class]]);
+            unserialize($payload, ['allowed_classes' => [HttpUri::class]]);
             self::fail('Expected InvalidArgumentException.');
         } catch (InvalidArgumentException $exception) {
             self::assertSame('Invalid URI reference.', $exception->getMessage());
@@ -85,21 +85,21 @@ final class HttpUrlExceptionTest extends TestCase {
 
     public function testEncodedNulAndOriginalRepresentationRemainUnchanged(): void {
         $value = 'HTTPS://fixture-user:fixture-pass@Example.COM:00443/fixture-path%00?key=fixture-query%00#fixture-fragment%00';
-        $url   = HttpUrl::parse($value);
+        $uri   = HttpUri::parse($value);
 
-        self::assertSame($value, $url->value());
-        self::assertSame($value, (string) $url);
-        self::assertSame('fixture-user:fixture-pass', $url->userInfo());
-        self::assertSame('/fixture-path%00', $url->path());
-        self::assertSame('key=fixture-query%00', $url->query());
-        self::assertSame('fixture-fragment%00', $url->fragment());
-        self::assertSame(['raw' => $value], $url->__serialize());
+        self::assertSame($value, $uri->value());
+        self::assertSame($value, (string) $uri);
+        self::assertSame('fixture-user:fixture-pass', $uri->userInfo());
+        self::assertSame('/fixture-path%00', $uri->path());
+        self::assertSame('key=fixture-query%00', $uri->query());
+        self::assertSame('fixture-fragment%00', $uri->fragment());
+        self::assertSame(['raw' => $value], $uri->__serialize());
 
-        $restored = unserialize(serialize($url));
+        $restored = unserialize(serialize($uri));
 
-        self::assertInstanceOf(HttpUrl::class, $restored);
+        self::assertInstanceOf(HttpUri::class, $restored);
         self::assertSame($value, $restored->value());
-        self::assertSame($url->__serialize(), $restored->__serialize());
+        self::assertSame($uri->__serialize(), $restored->__serialize());
     }
 
     /**
@@ -114,7 +114,7 @@ final class HttpUrlExceptionTest extends TestCase {
             // The native parser is not annotated as sensitive; its frame must not escape.
             self::assertNotSame(Uri::class, $frame['class'] ?? null);
 
-            if (($frame['class'] ?? null) !== HttpUrl::class) {
+            if (($frame['class'] ?? null) !== HttpUri::class) {
                 continue;
             }
 

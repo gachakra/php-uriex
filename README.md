@@ -2,29 +2,29 @@
 
 UriEx stands for URI Extension.
 
-This project is under initial development. The initial `HttpUrl` API is available; component selection, comparison, and composition are not yet implemented.
+This project is under initial development. The initial `HttpUri` API is available; component selection, comparison, and composition are not yet implemented.
 
-## HttpUrl
+## HttpUri
 
 An immutable value object for HTTP and HTTPS URLs and relative URI references in an HTTP context. It composes PHP's native `Uri\Rfc3986\Uri` parser without resolving relative references or normalizing the original string.
 
 ```php
-use Notonza\PhpUriEx\HttpUrl;
+use Notonza\PhpUriEx\HttpUri;
 
-$url = HttpUrl::parse('https://example.com/orders/?page=2#top');
+$uri = HttpUri::parse('https://example.com/orders/?page=2#top');
 
-$url->value();      // 'https://example.com/orders/?page=2#top'
-(string) $url;      // 'https://example.com/orders/?page=2#top'
-$url->scheme();     // 'https'
-$url->userInfo();   // null
-$url->host();       // 'example.com'
-$url->port();       // null
-$url->path();       // '/orders/'
-$url->query();      // 'page=2'
-$url->fragment();   // 'top'
-$url->isAbsolute(); // true
+$uri->value();      // 'https://example.com/orders/?page=2#top'
+(string) $uri;      // 'https://example.com/orders/?page=2#top'
+$uri->scheme();     // 'https'
+$uri->userInfo();   // null
+$uri->host();       // 'example.com'
+$uri->port();       // null
+$uri->path();       // '/orders/'
+$uri->query();      // 'page=2'
+$uri->fragment();   // 'top'
+$uri->isAbsolute(); // true
 
-$reference = HttpUrl::parse('/orders?');
+$reference = HttpUri::parse('/orders?');
 $reference->isAbsolute(); // false
 $reference->query();      // ''
 ```
@@ -40,10 +40,10 @@ PHP serialization stores only the original URI reference. Unserialization parses
 ### Userinfo
 
 ```php
-$url = HttpUrl::parse('https://user:password@example.com/orders');
+$uri = HttpUri::parse('https://user:password@example.com/orders');
 
-$url->userInfo(); // 'user:password'
-$url->host();     // 'example.com'
+$uri->userInfo(); // 'user:password'
+$uri->host();     // 'example.com'
 ```
 
 Userinfo is preserved as a URI component, not interpreted as authentication credentials. Its presence does not imply that the reference is suitable for an HTTP request. [RFC 9110 §4.2.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4) prohibits generating userinfo in HTTP message target URIs or field values and recommends rejecting userinfo in untrusted HTTP(S) references before use.
