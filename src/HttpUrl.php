@@ -11,12 +11,15 @@ use Uri\Rfc3986\Uri;
 final readonly class HttpUrl implements Stringable {
 
     private function __construct(
+        #[\SensitiveParameter]
         private string $raw,
+        #[\SensitiveParameter]
         private Uri    $uri,
     ) {}
 
     /**
      * Parse an HTTP(S) URL or a relative URI reference for use in an HTTP context.
+     * URI arguments are redacted in this library's exception trace frames, not in caller-owned frames.
      *
      * Example:
      * HttpUrl::parse('https://example.com/orders'); // HttpUrl
@@ -25,7 +28,13 @@ final readonly class HttpUrl implements Stringable {
      *
      * @throws InvalidArgumentException If the reference is malformed or unsupported.
      */
-    public static function parse(string $value): self {
+    public static function parse(#[\SensitiveParameter] string $value): self {
+        // PHP 8.5.0 throws ValueError for a raw NUL byte before native parsing (GH-20366).
+        // Reject it here so neither the native trace nor the original input escapes.
+        if (str_contains($value, "\0")) {
+            throw new InvalidArgumentException('Invalid URI reference.');
+        }
+
         $uri = Uri::parse($value);
 
         if ($uri === null) {
@@ -169,6 +178,7 @@ final readonly class HttpUrl implements Stringable {
 
     /**
      * Serialize only the original reference; the parsed URI is derived state.
+     * The serialized value may contain sensitive information and is not redacted.
      *
      * Example:
      * $url = HttpUrl::parse('https://[2001:DB8::1]/');
@@ -182,6 +192,7 @@ final readonly class HttpUrl implements Stringable {
 
     /**
      * Reconstruct the parsed URI through the same validation as parse().
+     * Redaction applies to this method's arguments, not to PHP's unserialize() caller frame.
      *
      * Example:
      * $url = HttpUrl::parse('https://[2001:DB8::1]/');
@@ -191,7 +202,7 @@ final readonly class HttpUrl implements Stringable {
      * @param array<array-key, mixed> $data
      * @throws InvalidArgumentException If the serialized reference is invalid.
      */
-    public function __unserialize(array $data): void {
+    public function __unserialize(#[\SensitiveParameter] array $data): void {
         if (!is_string($data['raw'] ?? null)) {
             throw new InvalidArgumentException('Invalid serialized HTTP URL.');
         }
