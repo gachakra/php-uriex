@@ -451,3 +451,72 @@ Sharing the composition vocabulary with comparison operations remains a design c
 - [RFC 3986, section 3.3: Path](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.3)
 - [RFC 3986, section 4.2: Relative Reference](https://www.rfc-editor.org/rfc/rfc3986.html#section-4.2)
 - [ADR 0001: Separate URI components from path and comparison policies](0001-separate-uri-components-from-path-policies.md)
+
+## Follow-up design, 2026-12-06
+
+The separation between arbitrary selection and closed composition remains the preferred design. The current type is HttpUri (renamed from HttpUrl). The following candidates refine the earlier proposal; the complete case set and implementation remain open.
+
+### Scheme-specific composition and reusable contract
+
+A common interface and trait should be designed before the first scheme-specific implementation, without requiring all URI schemes to expose the same vocabulary. A candidate contract is:
+
+~~~php
+/**
+ * @template TComponent of \BackedEnum
+ */
+interface UriComposition {
+
+    public function mask(): int;
+
+    /** @return list<TComponent> */
+    public function components(): array;
+}
+~~~
+
+A UriCompositionTrait can derive selected cases from the mask and the specific enum's case list. Its use is restricted to integer-backed composition and component enums with non-overlapping single-bit component cases. PHPDoc bounds, static-analysis guarantees, and the method supplying the component cases must be designed and checked before implementation. A BackedEnum bound alone does not establish integer backing. Future schemes with different semantics need not share an incompatible contract. Do not broaden HttpUri::as() to arbitrary implementations of the interface: its public parameter should be HttpUriComposition, retaining a closed vocabulary.
+
+Illustrative cases (derive masks from component definitions in implementation):
+
+~~~php
+/** @implements UriComposition<HttpUriComponent> */
+enum HttpUriComposition: int implements UriComposition {
+    use UriCompositionTrait;
+
+    case Full                  = 0b1111111;
+    case Origin                = 0b0001101;
+    case Origin_Path           = 0b0011101;
+    case Origin_Path_Query     = 0b0111101;
+    case Authority             = 0b0001110;
+    case Authority_Path        = 0b0011110;
+    case Authority_Path_Query  = 0b0111110;
+    case Host_Port             = 0b0001100;
+    case Host_Port_Path        = 0b0011100;
+    case Host_Port_Path_Query  = 0b0111100;
+    case Path                  = 0b0010000;
+    case Path_Query            = 0b0110000;
+    case Path_Fragment         = 0b1010000;
+    case Path_Query_Fragment   = 0b1110000;
+    case WithoutQuery          = 0b1011111;
+    case WithoutFragment       = 0b0111111;
+}
+~~~
+
+UpperCamelCase with underscores between component groups is a candidate, not a finalized convention. Do not enumerate all mathematically possible combinations by default. Consider named aliases as constants instead of duplicate enum backing values if needed. Inclusion-oriented patterns and convenient removal operations can coexist: as(HttpUriComposition::WithoutQuery) and withoutQuery() can express the same structural transformation. Convenience removal should not require a generic arbitrary-mask composition API.
+
+### Selection and output
+
+Candidate selection APIs are component(HttpUriComponent), components(), componentsOnly(...), and componentsExcept(...). Use raw textual values, camelCase associative keys, and distinguish absent (null), explicitly empty (empty string), and not selected (no key). PATH is a string even when empty; selecting PORT never infers a default. The variadic enum/mask shape and empty-argument semantics remain open.
+
+Composition produces a new immutable valid HttpUri; value() produces text. A composition must retain selected present values and their structural roles, omit unselected optional values, and never invent absent components. Full need not mean every component is present. The earlier example of an authority-bearing path starting with two slashes remains a key regression case: reject a composition that would reinterpret the retained path as a host. Likewise, rootless path text with a colon in its first segment may be interpreted as a scheme. Syntactic parse success alone is insufficient. Path changes permitted by explicit construction or replacement policies are distinct from implicit repair during selection or composition.
+
+Presentation controls are now justified for concrete uses such as rendering a host, port and path without the network-reference prefix, while keeping a valid underlying value:
+
+~~~php
+$uri->as(HttpUriComposition::Host_Port_Path)
+    ->value(without: UriSlash::AuthorityPrefix);
+// 'example.com:8443/items/'
+~~~
+
+The string need not be a valid equivalent URI reference; it is not a new HttpUri. See [ADR 0005](0005-separate-formatting-normalization-and-representation.md). Format and composition are operations, not policies stored on the completed value. Comparison and difference use component scope independently of composition (ADR 0006).
+
+The exact composition vocabulary, error contract, selection signatures, and interface/trait implementation remain proposed. No PHP implementation changes are made by this record.

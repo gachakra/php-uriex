@@ -213,3 +213,56 @@ Do not implement trailing-slash transformations, comparison/normalization polici
 - [RFC 3986, section 6: Normalization and Comparison](https://www.rfc-editor.org/rfc/rfc3986.html#section-6)
 - [RFC 9110, section 4.2.3: HTTP(S) Normalization and Comparison](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.3)
 - [RFC 9110, section 4.3.1: URI Origin](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.3.1)
+
+## Follow-up design, 2026-12-06
+
+The accepted component boundary above remains unchanged. The examples in the original record use the former name HttpUrl; the current type is HttpUri. The following extends the proposal without implying implementation or changing the historical decision.
+
+### Common vocabulary and scheme-specific enum identity
+
+Use a common RFC 3986 component vocabulary and separate native enum types for scheme-specific models. Reuse backing values, not case identity. A candidate (case names and exact public mask contract remain proposed):
+
+~~~php
+enum UriComponent: int {
+    case Scheme   = 0b0000001;
+    case UserInfo = 0b0000010;
+    case Host     = 0b0000100;
+    case Port     = 0b0001000;
+    case Path     = 0b0010000;
+    case Query    = 0b0100000;
+    case Fragment = 0b1000000;
+
+    public const int NONE      = 0b0000000;
+    public const int AUTHORITY = 0b0001110;
+    public const int ALL       = 0b1111111;
+}
+
+enum HttpUriComponent: int {
+    case Scheme   = UriComponent::Scheme->value;
+    case UserInfo = UriComponent::UserInfo->value;
+    case Host     = UriComponent::Host->value;
+    case Port     = UriComponent::Port->value;
+    case Path     = UriComponent::Path->value;
+    case Query    = UriComponent::Query->value;
+    case Fragment = UriComponent::Fragment->value;
+
+    public const int NONE      = UriComponent::NONE;
+    public const int AUTHORITY = UriComponent::AUTHORITY;
+    public const int ORIGIN    = 0b0001101;
+    public const int ALL       = UriComponent::ALL;
+}
+~~~
+
+These are actual cases, not constants aliasing another enum's cases. Consequently, HttpUriComponent::Scheme and UriComponent::Scheme have distinct identities even when their backing values match. Constants are useful for composite masks and, where appropriate, aliases to cases of the same enum. ORIGIN is HTTP-specific selection vocabulary, not an origin comparison or security check.
+
+A common vocabulary does not require every future URI abstraction to expose every component. For example, mailto recipients and headers, tel numbers and parameters, and data media types and payloads may have scheme-specific semantics. Their mapping, additional bit allocations and common interface boundaries remain open. Do not force different concepts into the same enum to achieve superficial uniformity. Do not introduce an EnumEx dependency merely for bitwise operations.
+
+Mask operations must define handling of zero, negative values, unknown bits, duplicates, empty argument lists and the distinction between no selection and all components. Exact names, supported int/enum argument shapes and future extension policy remain proposed. Published backing values become compatibility commitments.
+
+### Port access and slash vocabulary
+
+Adopt the distinction between rawPort(), port() and effectivePort() described above as the design direction. The numeric accessor retains its existing contract; an explicit zero is not a missing value. Raw selection returns raw port spelling rather than a derived default. No numeric zero-padding feature is required; normalization is addressed separately in [ADR 0005](0005-separate-formatting-normalization-and-representation.md). Raw extraction and implementation remain subject to the verification described in [ADR 0003](0003-structural-representation-of-uri-values.md).
+
+Use a distinct UriSlash vocabulary for slash-related representation controls (see ADR 0005), not additional component bits. Authority prefix, path-leading slash and path-trailing slash have different structural meanings. Independent path operations and relative-reference policy are addressed in [ADR 0004](0004-path-structure-and-relative-references.md). Neither this follow-up nor the accepted component scope finalizes those API signatures.
+
+The previously deferred design directions are now being explored in ADRs 0003–0006. Their proposals do not authorize implementation or supersede the accepted component boundary.
