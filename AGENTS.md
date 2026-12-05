@@ -75,6 +75,23 @@ Do not rewrite published history or take destructive remediation actions without
 - Evaluate review findings against the intended design rather than applying them mechanically.
 - Commit, push, open or merge pull requests, publish releases, or modify repository settings only within the maintainer's authorization. Do not rewrite published tags or history without explicit authorization.
 
+### Agent Session Titles
+
+When a concrete task is identified, use `[Role] #PR Short Task Title` for the session title. Use `[Rev]` for Reviewer, `[Arch]` for Architect, and `[Dev]` or `[Des]` if those roles are assigned in the future. A role prefix identifies a session; it does not activate a role or grant permission.
+
+Examples:
+
+- `[Rev] #28 Reviewer Guidelines`
+- `[Rev] #28, #29 Reviewer Infrastructure`
+- `[Arch] #24 Inherited Factories`
+- `[Rev] php-enumex#28, php-uriex#13 Reviewer Guidelines` (multiple repositories)
+
+If a PR number is not yet assigned, start with the role and task title, then add the number when known. Keep all PRs assigned to the session in assignment order, without duplicates, including completed and merged PRs. Do not include PRs merely referenced during research. When a session spans repositories, qualify every PR number with its repository name (owner and repository if needed to avoid ambiguity); preserve earlier assignments when switching to this format. Update the short task title to reflect the current or shared subject.
+
+Use the client's actual session-title capability, when available, at the start of a concrete task, when PR assignments change, or when the task subject changes substantially. Do not rename for routine progress, commits or re-reviews. Respect titles explicitly chosen by the user; if their origin is uncertain, do not overwrite them by assumption. If title length is constrained, shorten the task title first and report any remaining limitation and the full assigned PR list rather than silently dropping numbers.
+
+If the current client/session cannot change its title, or an attempt fails, report the limitation and recommended title once for the current task. Do not claim a title was changed merely because a suggestion was provided; do not invent tools or work around client restrictions. This convention applies to session UI only, not GitHub PR titles, commit messages or authorization.
+
 ### Independent Reviews
 
 - Independently evaluate the actual PR diff and relevant contracts at a fixed, full head SHA. Record scope, evidence, findings and limitations.
