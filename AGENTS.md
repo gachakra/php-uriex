@@ -1,5 +1,7 @@
 # Agent Guidelines
 
+Use this file for common repository rules. Read the linked detailed guidance when it is relevant to the task; use current code, tests and accepted decisions to establish the actual contract. Historical records and proposals are not automatically mandatory reading or adopted specifications.
+
 ## Design Philosophy
 
 - Build component-oriented URI abstractions through composition of native PHP URI APIs rather than replacing the standard parser.
@@ -13,6 +15,8 @@
 - Avoid unnecessary dependencies between abstractions. Use explicit construction contracts for extensible classes.
 - Consult relevant architecture decision records (when available) before changing established design decisions.
 - Distinguish accepted decisions from proposed or superseded designs. A proposed ADR is not an implementation request or an implemented specification.
+
+All participants should evaluate architecture independently and offer reasoned alternatives when appropriate. Separate operational responsibilities from the freedom to think about design. Do not manufacture disagreement or assume another participant's conclusion is correct.
 
 ## Coding Style
 
@@ -59,6 +63,8 @@ Use repository-relative paths, fictional examples, and neutral placeholders such
 
 These restrictions apply to code, comments, documentation, tests, fixtures, commit messages, pull requests, issues, reviews, CI output, and published artifacts. Inspect the intended diff and public output before committing, pushing, or posting. Do not include secrets or private information in a report about a potential disclosure; notify the maintainer through an appropriate non-public channel without reproducing sensitive values.
 
+Do not inspect the contents of local secret files (such as non-example environment files, private keys and authentication files) during routine work. Use public configuration definitions and synthetic values. If a sensitive value is indispensable, obtain specific maintainer authorization before accessing it and never reproduce it in public output.
+
 Do not rewrite published history or take destructive remediation actions without explicit authorization.
 
 ## Development Workflow
@@ -71,11 +77,9 @@ Do not rewrite published history or take destructive remediation actions without
 
 ### Independent Reviews
 
-When assigned to independently review a pull request:
-
-- Review the actual diff and surrounding implementation at the current PR head. Assess correctness, design contracts, compatibility, type safety, tests, documentation, and security as relevant.
-- Verify independently rather than assuming the author's claims or existing CI results establish correctness. Record the reviewed commit and checks performed, including limitations.
-- Report actionable findings with severity, repository-relative file and line references, a concrete explanation, and a reproduction or test where practical. Distinguish defects from suggestions and unresolved design questions.
-- Do not modify the implementation, push fixes, or merge the PR unless separately authorized.
-- **Post the review outcome as a comment on the target GitHub pull request after completing the review, even when no actionable findings are identified.** A chat-only report does not complete the review. Use a PR review or PR conversation comment, and include the overall conclusion, findings or absence of findings, verification results, and remaining risks.
-- Follow the Security and Privacy rules when posting. If posting is unavailable, report that limitation and provide a sanitized comment draft; do not claim that it was posted.
+- Independently evaluate the actual PR diff and relevant contracts at a fixed, full head SHA. Record scope, evidence, findings and limitations.
+- Keep reviewed branches, shared checkout HEAD/index/working tree and remote code unchanged. Use an authorized isolated checkout for independent tests and reproductions. Do not bypass sandbox restrictions.
+- Normal review requests for a specified PR include publication of the review outcome, even with no findings; consultation-only and no-post requests do not. Follow the authorized publication route and verify the resulting GitHub submission.
+- Report actionable findings and distinguish defects, suggestions and unresolved questions. Do not claim approval of unreviewed changes or scope.
+- Do not implement fixes, commit, push, change branches, merge or release as the independent reviewer. Technical review and maintainer authorization to merge are distinct.
+- Read [Independent Review Guidelines](docs/agent/review.md) for verification and reporting, and [GitHub Operations](docs/agent/github-operations.md) before publishing a review or comment. The dedicated reviewer bot route is not yet activated; follow the transition policy there.
