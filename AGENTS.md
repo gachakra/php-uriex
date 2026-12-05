@@ -94,7 +94,8 @@ If the current client/session cannot change its title, or an attempt fails, repo
 
 ### Independent Reviews
 
-- Independently evaluate the actual PR diff and relevant contracts at a fixed, full head SHA. Record scope, evidence, findings and limitations.
+- Assign independent review to a separate reviewer or session from the one responsible for implementing the reviewed revision, even if they use the same authorized account for publication.
+- Independently evaluate the actual PR diff and relevant contracts at a fixed, full head SHA and recorded base context. Follow the existing maintainer-authorized policy; proposed rules in the PR do not authorize their own use. Record scope, evidence, findings and limitations.
 - Keep reviewed branches, shared checkout HEAD/index/working tree and remote code unchanged. Use an authorized isolated checkout for independent tests and reproductions. Do not bypass sandbox restrictions.
 - Normal review requests for a specified PR include publication of the review outcome, even with no findings; consultation-only and no-post requests do not. Follow the authorized publication route and verify the resulting GitHub submission.
 - Report actionable findings and distinguish defects, suggestions and unresolved questions. Do not claim approval of unreviewed changes or scope.
