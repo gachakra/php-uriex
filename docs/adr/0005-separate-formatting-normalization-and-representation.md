@@ -1,8 +1,10 @@
 # ADR 0005: Separate formatting, normalization and representation
 
-- Status: Proposed (separation principles adopted; API and implementation pending)
+- Status: Proposed (separation and retirement of generic formatting adopted; API and implementation pending)
 - Date: 2026-12-06
 - Related: [ADR 0001](0001-separate-uri-components-from-path-policies.md), [ADR 0002](0002-separate-component-selection-from-url-composition.md), [ADR 0003](0003-structural-representation-of-uri-values.md), [ADR 0004](0004-path-structure-and-relative-references.md)
+
+> Historical proposal below; see the dated follow-up for superseding decisions.
 
 ## Context
 
@@ -101,3 +103,34 @@ Formatting is intentional spelling transformation, normalization follows a named
 - [RFC 3986, section 6.2](https://www.rfc-editor.org/rfc/rfc3986.html#section-6.2)
 - [RFC 9110, section 4.2.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.3)
 - [PHP URI extension](https://www.php.net/manual/en/book.uri.php)
+
+## Follow-up decision: retire generic formatting APIs (2026-12-06)
+
+**Accepted design direction; implementation pending.** This section supersedes the earlier HttpUriFormat, format(), value(format: ...), toLowerCase() and toUpperCase() candidates. The separation between intentional transformation, standards-based normalization and transient representation remains adopted, as do the independent UriSlash controls.
+
+The only concrete use case of the generic formatting abstraction was case conversion. Other candidate responsibilities (slash controls, composition, port spelling and normalization) already belong to separate concepts. A general format builder, generic Format enum and dedicated case conversion methods would add API surface without a sufficiently distinct use case.
+
+For explicit application-specific conversion, use component replacement or a candidate callable-based transformation (ADR 0006). Keep normalize() for standards-based normalization and value() for representations, including the previously proposed with/without slash controls. A string projection must not create an inconsistent underlying URI.
+
+A persistent, narrowly scoped case policy is useful when applications want all scheme and host values to use lowercase spelling throughout the instance's lifetime.
+
+~~~php
+enum SchemeAndHostCase implements HttpUriPolicy {
+    case Preserve;
+    case LowerCase;
+}
+~~~
+
+The default is Preserve. LowerCase applies to actual stored scheme and host values, not merely their rendered output. It must apply consistently to newly parsed, replaced or constructed components and, in the proposed lifecycle contract, to existing components when enabling the policy. Other components, presence and delimiters are preserved. Changing the policy back to Preserve does not restore discarded original spelling. This is distinct from the earlier rejected persistent display-only format preference, which could make getters, serialization and value() disagree.
+
+RFC 3986 section 6.2.2.1 distinguishes case-insensitive scheme and host from generally case-sensitive remaining components. Its case normalization also recommends uppercase hex digits in percent triplets; do not confuse that independent spelling choice with lowercasing the host. SchemeAndHostCase is not a comprehensive RFC normalization mode. Specify ASCII and host-kind handling, percent-triplet preservation and native fidelity before implementation (ADR 0008). Do not apply a whole-string case conversion to path, query, userinfo or fragment merely to offer a symmetric policy. Such conversion can alter identifiers, credentials or encoded application data.
+
+~~~php
+$uri = HttpUri::parse(
+    'HTTPS://EXAMPLE.COM/Orders?Category=Books',
+    SchemeAndHostCase::LowerCase,
+);
+$uri->value(); // 'https://example.com/Orders?Category=Books'
+~~~
+
+The policy and its default are the design direction; the concrete API remains subject to the policy contracts in [ADR 0007](0007-separate-uri-values-from-behavioral-policies.md). Normalize() remains explicit and independent of a generic formatting mode. In particular, Preserve permits deliberate normalization; it does not require restoration of earlier spelling. Future persistent normalization, percent-triplet case, trailing-slash, empty-path and port policies are candidates only. Evaluate real needs and interactions before introducing them.

@@ -1,8 +1,10 @@
 # ADR 0004: Path structure and relative references
 
-- Status: Proposed (path construction policy unresolved)
+- Status: Accepted (relative-path policy direction); Proposed (detailed API and implementation)
 - Date: 2026-12-06
 - Related: [ADR 0001](0001-separate-uri-components-from-path-policies.md), [ADR 0002](0002-separate-component-selection-from-url-composition.md), [ADR 0003](0003-structural-representation-of-uri-values.md), [ADR 0005](0005-separate-formatting-normalization-and-representation.md)
+
+> Historical proposal below; see the dated follow-up for superseding decisions.
 
 ## Context
 
@@ -85,3 +87,74 @@ Determine default factory semantics and whether an explicit flag or separate fac
 - [RFC 3986, sections 3.3, 4.2, 5 and 6.2.2.3](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.3)
 - [RFC 9110, section 4.2.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.3)
 - [WHATWG URL Standard](https://url.spec.whatwg.org/)
+
+## Follow-up decision: preserve references and handle relative paths with a host (2026-12-06)
+
+**Accepted design direction; implementation pending.** This section supersedes the unresolved parse-default and construction-policy alternatives above. The path storage and detailed UriPath contracts remain proposed.
+
+Retain faithful parsing of relative references. Do not root a path merely because it is supplied to parse(), and do not strip leading dot segments. No separate parseReference() or root-shorthand parse option is required for this purpose. An explicitly selected persistent policy can transform components within its documented scope (ADR 0007), but the following policy is not a parsing transformation.
+
+~~~php
+enum WhenRelativePathWithHost implements HttpUriPolicy {
+    case Throw;
+    case ToAbsolutePreservingDots;
+    case ToAbsoluteRemovingDots;
+}
+~~~
+
+The default is ToAbsolutePreservingDots. Apply the policy only when constructing or changing a supported HttpUri whose intended components contain both a nonempty host and a nonempty rootless path. In the HTTP-specific model, a valid authority requires a nonempty host. This is why the name refers to Host rather than the more general Authority. It is not a contract for all URI schemes; a future FileUri may have an authority with an empty host.
+
+| Intended path with host | Throw | ToAbsolutePreservingDots | ToAbsoluteRemovingDots |
+| --- | --- | --- | --- |
+| empty string | unchanged | unchanged | unchanged |
+| / | unchanged | unchanged | unchanged |
+| /a/../orders | unchanged | unchanged | unchanged |
+| orders | reject | /orders | /orders |
+| ./orders | reject | /./orders | /orders |
+| ../orders | reject | /../orders | /orders |
+| a/../orders | reject | /a/../orders | /orders |
+| . | reject | /. | / |
+| .. | reject | /.. | / |
+| orders/. | reject | /orders/. | /orders/ |
+| orders/.. | reject | /orders/.. | / |
+| %2E%2E/orders | reject | /%2E%2E/orders | /%2E%2E/orders |
+| a//b | reject | /a//b | /a//b |
+
+The first conversion prepends exactly one slash to the rootless path. The second performs that conversion first, then applies RFC 3986 section 5.2.4 dot-segment removal to the resulting rooted path. Dots means complete literal dot segments ('.' and '..'), not dots within ordinary names or encoded octets. Do not percent-decode, collapse repeated slashes, or perform unrelated normalization. Already rooted and empty paths do not trigger either conversion. Without a host, all three choices permit valid relative paths, including path append/prepend and query or fragment changes.
+
+~~~php
+$reference = HttpUri::parse('../orders', WhenRelativePathWithHost::Throw);
+$reference->value(); // '../orders'
+$reference->withHost('example.com'); // rejects
+
+$reference->withPolicies(WhenRelativePathWithHost::ToAbsolutePreservingDots)
+    ->withHost('example.com')->value();
+// '//example.com/../orders'
+
+$reference->withPolicies(WhenRelativePathWithHost::ToAbsoluteRemovingDots)
+    ->withHost('example.com')->value();
+// '//example.com/orders'
+~~~
+
+The policy is retained as immutable behavioral state, not an argument to individual withHost(), withPath() or replacement operations. Changing it explicitly does not alter an already valid path. The same check applies to a builder or atomic replacement that introduces the combination, including assigning a rootless path to an existing host-bearing URI. See [ADR 0007](0007-separate-uri-values-from-behavioral-policies.md) for the shared policy API and proposed lifecycle contracts.
+
+The names describe the desired path form instead of a particular string operation; the two conversion cases deliberately retain symmetric names. Earlier alternatives using RelativePathPolicy, Prepending, WithAuthority, ThrowAlways and root-only parse defaults were considered. Rejecting every relative path or triggering on ordinary path prepend operations would be too broad. A conversion policy that silently runs on parse would destroy relative-reference information. Absolute here means a root-based path, not an absolute URI or a resolved reference.
+
+### Boundaries and reverse operations
+
+Removing a host does not automatically remove scheme, userinfo or port, nor convert a rooted path back to rootless. Reject invalid resulting structures; allow intentional atomic changes. In particular, removing authority from a URI whose path starts with // must not reinterpret the path as a host. Reject a scheme-less rootless first segment containing an unencoded colon if it would change structural interpretation. This specific host/path policy is not a general repair mechanism and does not override structural-role preservation in composition.
+
+Resolution remains independent of this policy. A base is a valid absolute HTTP(S) URI; reference resolution uses the base under RFC 3986, not a root assumption. A candidate resolveAgainst() complements resolve().
+
+~~~php
+$reference = HttpUri::parse('../orders', WhenRelativePathWithHost::Throw);
+$base = HttpUri::parse('https://example.com/shop/items/');
+$base->resolve($reference)->value(); // 'https://example.com/shop/orders'
+$reference->resolveAgainst($base)->value(); // same URI value
+~~~
+
+A base ending in /shop/items instead of /shop/items/ produces /orders for this reference. Preserve the original relative reference if it will be resolved later; rooting it does not preserve its original resolution semantics. Prefer native resolution once its behavior and raw fidelity are verified. Policy inheritance for the returned value and interactions with other policies are discussed in ADR 0007.
+
+### Remaining verification
+
+Verify the native PHP 8.5 APIs before choosing storage, component conversion or resolution implementations. Test both directions of host/path changes, all three policies, empty/root paths, repeated slashes, encoded dots, first-segment colons, structural-role preservation, reference resolution and policy changes. No runtime or implementation result is claimed here.

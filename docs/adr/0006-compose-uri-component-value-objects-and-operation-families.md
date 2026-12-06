@@ -1,8 +1,10 @@
 # ADR 0006: Compose URI component value objects and operation families
 
-- Status: Proposed (architectural direction; detailed APIs deferred)
+- Status: Proposed (architectural direction; formatting family superseded by follow-up)
 - Date: 2026-12-06
 - Related: [ADR 0001](0001-separate-uri-components-from-path-policies.md), [ADR 0002](0002-separate-component-selection-from-url-composition.md), [ADR 0003](0003-structural-representation-of-uri-values.md), [ADR 0004](0004-path-structure-and-relative-references.md), [ADR 0005](0005-separate-formatting-normalization-and-representation.md)
+
+> Historical proposal below; see the dated follow-up for superseding decisions.
 
 ## Context
 
@@ -144,3 +146,32 @@ The ordering is a proposal; technical verification may precede or inform the com
 ## Consequences and open questions
 
 The operation families can evolve independently while sharing a coherent vocabulary and immutable structural model. The exact public signatures, namespaces, enum cases, error types, equality semantics, builders, component contracts and dependencies remain to be decided. The design is not a replacement for native URI facilities and does not imply network security validation. No implementation or runtime verification is introduced by this record.
+
+## Follow-up: policy and callable transformation (2026-12-06)
+
+The earlier generic Formatting operation family and HttpUriFormat.php layout entry are superseded by ADR 0005's follow-up. Add persistent Policy as a distinct concern (ADR 0007), not an alternative name for component data, composition or per-operation options. Keep the other operation families and component value object direction.
+
+| Operation | Candidate API | Contract |
+| --- | --- | --- |
+| Policy | policies(), policy(Type::class), withPolicies(...) | inspect or change retained behavior |
+| Replacement | replace(), withPath(), replaceFrom() | replace chosen values, possibly from another URI |
+| Transformation | transform(component, callable) | compute a new component value from its current value |
+| Normalization | normalize() | explicit standards-based transformation |
+| Representation | value(with: ..., without: ...) | transient textual projection |
+
+A callback-based operation offers useful behavior beyond case conversion and uses PHP's existing first-class callable support rather than creating a new format vocabulary.
+
+~~~php
+$uri->transform(HttpUriComponent::Path, strtolower(...));
+
+$uri->transform(
+    HttpUriComponent::Path,
+    fn(string $path) => str_replace('/v1/', '/v2/', $path),
+);
+~~~
+
+These are candidate APIs, not implemented or fully typed contracts. A transform should produce a new valid immutable value. The callback receives the selected component under a documented raw or typed contract, rather than a decoded value by accident. Validate its result and the intended final structural roles, applying retained policies only within their specified scope. Do not retain callbacks in the returned object. Define missing optional components, null versus empty, raw versus numeric port, callable types, exceptions and sensitive argument handling. For multiple transformations, an atomic operation should collect results against the original state before validating the final structure; the API shape and invocation order remain open. PHP enum cases cannot be direct array keys. Do not require a new collection abstraction merely for this proposal.
+
+The alternative of accepting a callable in replace() is viable but mixes replacement of a value with computation from the existing value. Prefer the separate transformation concept provisionally; determine exact method names and signatures when implementing the replacement family. Native functions and component-specific operations may suffice in small cases.
+
+The delivery roadmap above remains illustrative. Replace the generic formatting step with explicit output controls and the relevant policy/transform work; prioritize policy contracts and native raw-fidelity experiments before implementing dependent operations. Query encoding, path segment data and IDNA require separate design work (ADR 0008). No implementation, tests or dependencies are added here.
