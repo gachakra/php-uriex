@@ -52,6 +52,12 @@ jobs:
       - name: Run tests
         run: vendor/bin/phpunit
 
+      - name: Run tests on the minimum supported PHP patch
+        run: |
+          docker run --rm --pull=always --network none --read-only --tmpfs /tmp \
+            -v "$GITHUB_WORKSPACE:/workspace:ro" -w /workspace php:8.5.0-cli \
+            sh -ec 'php -r '\''if (PHP_VERSION !== "8.5.0" || !extension_loaded("uri")) { exit(1); }'\''; php -v; php vendor/bin/phpunit --do-not-cache-result --cache-directory /tmp/phpunit-cache'
+
       - name: Verify distribution archive
         run: |
           git ls-files --error-unmatch composer.lock > /dev/null
