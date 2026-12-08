@@ -112,15 +112,29 @@ class ReviewRevisionTests(unittest.TestCase):
                     reviewer.review_scope(request(), (NEWER, "develop", BASE, MERGE))
 
     def test_historical_disclosure_preserves_base_only_movement_and_retarget(self):
+        # The live ref is not part of the inspected dispatch frame. Do not
+        # copy it into the generated scope, even when it was already public.
+        uninspected_ref = "fixture/" + "TEST_PUBLICATION_DENIED"
         for current in ((HEAD, "develop", NEWER, MERGE),
-                        (HEAD, "main", NEWER, BASE)):
+                        (HEAD, "main", NEWER, BASE),
+                        (HEAD, uninspected_ref, NEWER, BASE)):
             with self.subTest(current=current), patch.object(reviewer, "merge_base", return_value=MERGE):
                 _, note = reviewer.review_scope(request(), current)
                 self.assertIn("Historical review:", note)
-                for label, value in zip(("HEAD", "base ref", "base commit", "merge base"), current):
+                for label, value in (("HEAD", current[0]), ("base commit", current[2]),
+                                     ("merge base", current[3])):
                     self.assertIn("**Observed " + label + ":** " + chr(96) + value + chr(96), note)
+                status = "unchanged" if current[1] == "develop" else "changed (name omitted)"
+                self.assertIn("**Observed base ref:** " + status, note)
+                self.assertNotIn(uninspected_ref, note)
                 self.assertEqual(reviewer.preserve_scope({"commit_id": HEAD,
                                  "body": note + "\n\nOriginal report"}), note)
+                # A review from the older format may contain the uninspected
+                # live branch name. Edits preserve the comparison but redact it.
+                old_note = note.replace("**Observed base ref:** " + status,
+                                        "**Observed base ref:** " + chr(96) + current[1] + chr(96))
+                self.assertEqual(reviewer.preserve_scope({"commit_id": HEAD,
+                                 "body": old_note + "\n\nOriginal report"}), note)
 
     def test_inline_batch_is_read_back_before_success(self):
         comments = [
@@ -130,25 +144,41 @@ class ReviewRevisionTests(unittest.TestCase):
         ]
         facts = {"draft": False, "auto_merge": None}
         endpoint = reviewer.API + "/pulls/42/reviews"
+        listing_endpoint = endpoint + "/123/comments?per_page=100"
+        detail_endpoint = reviewer.API + "/pulls/comments/"
 
         def returned_comment(c, cid):
             return {**c, "id": cid, "pull_request_review_id": 123, "user": BOT,
                     "pull_request_url": "https://api.github.com/" + reviewer.API + "/pulls/42",
                     "commit_id": HEAD, "original_commit_id": HEAD, "original_line": c["line"],
                     "start_line": c.get("start_line"), "original_start_line": c.get("start_line"),
-                    "start_side": c.get("start_side")}
+                    "start_side": c.get("start_side"), "position": cid, "original_position": cid}
 
         correct = [returned_comment(c, i + 1) for i, c in enumerate(comments)]
-        invalid = [correct[:1], correct + [correct[0]], [correct[0], correct[0]]]
+        # The review-level endpoint may omit all modern line coordinates.
+        # Model the observed REST shape with only position/original_position.
+        coordinate_keys = {"line", "original_line", "side", "start_line",
+                           "original_start_line", "start_side"}
+        listed = [{k: v for k, v in c.items() if k not in coordinate_keys} for c in correct]
+        details = {str(c["id"]): c for c in correct}
+        cases = [(list(reversed(listed)), details, True),
+                 (listed[:1], details, False),
+                 (listed + [listed[0]], details, False),
+                 ([listed[0], listed[0]], details, False)]
         for key, value in (("user", {"login": "fixture"}), ("body", "wrong"),
                            ("path", "src/Other.php"), ("original_line", 8),
                            ("line", 8), ("side", "LEFT"), ("original_commit_id", NEWER),
                            ("commit_id", NEWER), ("pull_request_review_id", 124),
-                           ("pull_request_url", "https://api.github.com/example/other/pulls/42")):
-            invalid.append([dict(correct[0], **{key: value}), correct[1]])
-        invalid.append([correct[0], dict(correct[1], original_start_line=10)])
-        invalid.append([correct[0], dict(correct[1], start_side="RIGHT")])
-        for batch, succeeds in [(list(reversed(correct)), True)] + [(v, False) for v in invalid]:
+                           ("pull_request_url", "https://api.github.com/example/other/pulls/42"),
+                           ("id", 2)):
+            cases.append((listed, {**details, "1": dict(correct[0], **{key: value})}, False))
+        cases.append((listed, {**details, "2": dict(correct[1], original_start_line=10)}, False))
+        cases.append((listed, {**details, "2": dict(correct[1], start_side="RIGHT")}, False))
+        cases.append((listed, {"1": listed[0], "2": correct[1]}, False))
+        cases.append((listed, {"1": correct[0]}, False))
+        cases.append(([dict(listed[0], pull_request_review_id=124), listed[1]], details, False))
+        cases.append(([dict(listed[0], body="different listing"), listed[1]], details, False))
+        for batch, records, succeeds in cases:
             with self.subTest(succeeds=succeeds):
                 def fake_api(path, method="GET", payload=None, **kwargs):
                     if method == "POST":
@@ -156,8 +186,10 @@ class ReviewRevisionTests(unittest.TestCase):
                         self.assertEqual(payload["comments"], comments)
                         return {"id": 123, "user": BOT, "state": "COMMENTED",
                                 "commit_id": HEAD, "body": payload["body"], "html_url": REVIEW_URL}
-                    self.assertEqual(path, endpoint + "/123/comments?per_page=100")
-                    return batch
+                    if path == listing_endpoint:
+                        return batch
+                    self.assertTrue(path.startswith(detail_endpoint))
+                    return records[path[len(detail_endpoint):]]
                 with patch.object(reviewer, "comparison", return_value=(CURRENT, facts)), \
                      patch.object(reviewer, "merge_base", return_value=MERGE), \
                      patch.object(reviewer, "api", side_effect=fake_api) as api, \
@@ -166,11 +198,12 @@ class ReviewRevisionTests(unittest.TestCase):
                     if succeeds:
                         reviewer.publish_review(request(comments=comments))
                         report.assert_called_once_with(REVIEW_URL)
+                        self.assertEqual(api.call_count, 4)
                     else:
                         with self.assertRaisesRegex(reviewer.PublicationBlocked, "inline comments could not be verified"):
                             reviewer.publish_review(request(comments=comments))
                         report.assert_not_called()
-                    self.assertEqual(api.call_count, 2)
+                    self.assertEqual(sum(c.args[1:2] == ("POST",) for c in api.call_args_list), 1)
                     posted.assert_called_once()
 
     def test_pr_api_base_sha_is_not_used_as_live_tip(self):

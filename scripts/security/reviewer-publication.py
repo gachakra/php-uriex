@@ -188,7 +188,8 @@ def review_scope(req, current):
     if reviewed != current:
         note += ("\n**Historical review:** the current PR comparison differs; later changes are not covered."
                  "\n**Observed HEAD:** " + chr(96) + current[0] + chr(96) +
-                 "\n**Observed base ref:** " + chr(96) + quote(current[1], safe="/._-") + chr(96) +
+                 "\n**Observed base ref:** " + ("unchanged" if current[1] == reviewed[1]
+                                               else "changed (name omitted)") +
                  "\n**Observed base commit:** " + chr(96) + current[2] + chr(96) +
                  "\n**Observed merge base:** " + chr(96) + current[3] + chr(96))
     return reviewed, note
@@ -228,6 +229,17 @@ def record_posted_review(review, pr):
     return url
 
 
+def inline_identity(comment, pr, review_id, commit):
+    require(type(comment["id"]) is int and comment["id"] > 0)
+    require(type(comment["pull_request_review_id"]) is int
+            and comment["pull_request_review_id"] == review_id)
+    require(comment["user"]["login"] == BOT and comment.get("in_reply_to_id") is None)
+    require(comment["pull_request_url"] == "https://api.github.com/" + API + "/pulls/" + pr)
+    require(comment["original_commit_id"] == commit and comment["commit_id"] == commit)
+    require(isinstance(comment["path"], str) and isinstance(comment["body"], str))
+    return comment["id"], comment["path"], comment["body"]
+
+
 def verify_inline_comments(pr, review_id, commit, requested):
     # At most 50 requested comments; a 100-item page covers a complete
     # matching batch. Missing, additional or ambiguous anchors fail closed.
@@ -238,14 +250,15 @@ def verify_inline_comments(pr, review_id, commit, requested):
                         c.get("start_line"), c.get("start_side")) for c in requested)
     observed = Counter()
     ids = set()
-    for comment in actual:
-        require(type(comment["id"]) is int and comment["id"] > 0 and comment["id"] not in ids)
-        ids.add(comment["id"])
-        require(type(comment["pull_request_review_id"]) is int
-                and comment["pull_request_review_id"] == review_id)
-        require(comment["user"]["login"] == BOT and comment.get("in_reply_to_id") is None)
-        require(comment["pull_request_url"] == "https://api.github.com/" + API + "/pulls/" + pr)
-        require(comment["original_commit_id"] == commit and comment["commit_id"] == commit)
+    for listed in actual:
+        identity = inline_identity(listed, pr, review_id, commit)
+        cid = identity[0]
+        require(cid not in ids)
+        ids.add(cid)
+        # Review-level listings may expose only position/original_position.
+        # Fetch the actual coordinate-bearing record by its validated ID.
+        comment = api(API + "/pulls/comments/" + str(cid))
+        require(inline_identity(comment, pr, review_id, commit) == identity)
         line = comment["original_line"]
         start = comment.get("original_start_line")
         current_start = comment.get("start_line")
@@ -256,8 +269,7 @@ def verify_inline_comments(pr, review_id, commit, requested):
         side = comment["side"]
         start_side = comment["start_side"] if start is not None else None
         require(side in ("LEFT", "RIGHT") and (start is None or start_side in ("LEFT", "RIGHT")))
-        require(isinstance(comment["path"], str) and isinstance(comment["body"], str))
-        observed[(comment["path"], comment["body"], line, side, start, start_side)] += 1
+        observed[(identity[1], identity[2], line, side, start, start_side)] += 1
     require(observed == expected)
 
 
@@ -274,7 +286,7 @@ def preserve_scope(review):
     historical = "**Historical review:** the current PR comparison differs; later changes are not covered."
     observed_patterns = (
         r"\*\*Observed HEAD:\*\* \x60[0-9a-f]{40}\x60",
-        r"\*\*Observed base ref:\*\* \x60(?:[A-Za-z0-9._/-]|%[0-9A-F]{2})+\x60",
+        r"\*\*Observed base ref:\*\* (?:unchanged|changed \(name omitted\)|\x60(?:[A-Za-z0-9._/-]|%[0-9A-F]{2})+\x60)",
         r"\*\*Observed base commit:\*\* \x60[0-9a-f]{40}\x60",
         r"\*\*Observed merge base:\*\* \x60[0-9a-f]{40}\x60",
     )
@@ -285,6 +297,16 @@ def preserve_scope(review):
     if (separator and len(lines) >= 4 and lines[0] == first
             and all(re.fullmatch(pattern, line) for pattern, line in zip(patterns, lines[1:4]))
             and (len(lines) == 4 or historical_scope or legacy_historical)):
+        if historical_scope:
+            # Older reviews may have copied a newly observed branch name.
+            # Do not republish that uninspected value when editing the review.
+            ref_prefix = "**Observed base ref:** "
+            old_ref = lines[6][len(ref_prefix):]
+            if old_ref.startswith(chr(96)):
+                reviewed_ref = lines[1][len("**Reviewed base ref:** "):]
+                lines[6] = ref_prefix + ("unchanged" if old_ref == reviewed_ref
+                                         else "changed (name omitted)")
+            return "\n".join(lines)
         return prefix
     return first + "\n**Original scope details unavailable:** this edit does not extend the reviewed revision."
 
