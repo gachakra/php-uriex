@@ -29,6 +29,9 @@ jobs:
       - name: Require the unreleased library skeleton
         run: bash .github/scripts/verify-bootstrap-skeleton.sh
 
+      - name: Test bootstrap skeleton guard
+        run: python3 -B .github/scripts/test-bootstrap-skeleton.py
+
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
