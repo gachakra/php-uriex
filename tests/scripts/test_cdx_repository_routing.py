@@ -55,7 +55,7 @@ class RepositoryRoutingTests(unittest.TestCase):
 
     def test_multiple_origin_urls_are_denied(self):
         self.git("config", "--add", "remote.origin.url", "https://github.com/" + REPOSITORY)
-        self.git("config", "--add", "remote.origin.url", "https://github.com/" + NE)
+        self.git("config", "--add", "remote.origin.url", "https://github.com/" + "example/other")
         self.assertNotEqual(self.resolve().returncode, 0)
 
 
