@@ -4,7 +4,7 @@
 
 An independent review evaluates the actual change and its consequences, rather than endorsing the author's explanation or repeating a previous review. All participants may reason about architecture, propose alternatives and challenge assumptions, regardless of their assigned role. Respect the intended design and assess alternatives against concrete requirements. Neither agreement nor disagreement is an objective in itself.
 
-The reviewer provides technical findings and a reasoned conclusion. The architect and maintainer evaluate the findings; the maintainer decides adoption, merge and publication. The reviewer must not implement fixes to the reviewed target. The agent or session responsible for implementing a revision must hand its independent review to a separate reviewer or session. A dedicated publication identity does not remove this requirement; distinguish independent review authorship from the authenticated posting identity.
+The reviewer provides technical findings and a reasoned conclusion. The architect and maintainer evaluate the findings; the maintainer decides adoption, merge and publication. The reviewer must not implement fixes to the reviewed target. The agent or session responsible for implementing a revision must hand its independent review to a separate reviewer or session. Sharing an authorized personal account or using a dedicated App does not remove this requirement; distinguish independent review authorship from the authenticated posting identity.
 
 ## Establish the review scope
 
