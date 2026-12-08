@@ -198,6 +198,8 @@ jobs:
           tar -xzf "$archive" gitleaks
           printf '%s\n' "$install_dir" >> "$GITHUB_PATH"
       - name: Inspect dispatch payload before privileged execution
+        env:
+          CDX_REVIEW_FORMAL_VERDICTS_ENABLED: ${{ vars.CDX_REVIEW_FORMAL_VERDICTS_ENABLED }}
         run: python3 -B scripts/security/reviewer-publication.py preflight
 
   post-review:
@@ -240,6 +242,7 @@ jobs:
           permission-pull-requests: write
       - name: Publish reviewer review
         env:
+          CDX_REVIEW_FORMAL_VERDICTS_ENABLED: ${{ vars.CDX_REVIEW_FORMAL_VERDICTS_ENABLED }}
           APP_SLUG: ${{ steps.review-token.outputs.app-slug }}
           GH_TOKEN: ${{ steps.review-token.outputs.token }}
           COMPARE_TOKEN: ${{ github.token }}
@@ -289,4 +292,3 @@ jobs:
           GH_TOKEN: ${{ steps.review-token.outputs.token }}
           COMPARE_TOKEN: ${{ github.token }}
         run: python3 -B scripts/security/reviewer-publication.py comment
-

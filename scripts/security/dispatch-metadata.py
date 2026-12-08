@@ -143,12 +143,19 @@ def main():
         dispatch = subprocess.run(
             ["gh", "workflow", "run", args[2], "--ref", "main",
              "--repo", "github.com/" + repository, "--json"],
-            input=payload, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            input=payload, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             timeout=120,
         )
         if dispatch.returncode:
-            print("Workflow dispatch failed.", file=sys.stderr)
+            print("Workflow dispatch failed; inspect existing runs before retrying.", file=sys.stderr)
             return dispatch.returncode if dispatch.returncode > 0 else 65
+        # Non-interactive gh prints a bare HTML run URL when returned by GitHub.
+        # Never echo arbitrary CLI output or guess the most recent run.
+        url = dispatch.stdout.strip()
+        if re.fullmatch(rb"https://github\.com/gachakra/php-uriex/actions/runs/[1-9][0-9]*", url):
+            print("Workflow run: " + url.decode("ascii"))
+        else:
+            print("Workflow dispatched; no verified run URL returned. Identify the actual run before retrying.")
         return 0
     except (OSError, ValueError, TypeError, RecursionError, subprocess.SubprocessError, PublicationBlocked):
         print("Publication blocked: metadata dispatch could not complete.", file=sys.stderr)

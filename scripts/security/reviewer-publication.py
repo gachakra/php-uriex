@@ -5,6 +5,7 @@ The preflight scans the dispatch payload before any privileged job. It does
 not prevent disclosure to GitHub when an operator bypasses the local helper.
 API checks and mutations are not atomic; never retry an uncertain mutation.
 """
+from collections import Counter
 import importlib.util
 import json
 import os
@@ -110,7 +111,14 @@ def read_request():
     return fields, req
 
 
+def require_verdict_enabled(req):
+    if req.get("review_event", "COMMENT") != "COMMENT":
+        if os.environ.get("CDX_REVIEW_FORMAL_VERDICTS_ENABLED") != "true":
+            raise PublicationBlocked("Formal verdicts are disabled; use COMMENT.")
+
+
 def preflight(fields, req):
+    require_verdict_enabled(req)
     # Inspect all transmitted fields, including values of unused/default inputs.
     frame = b"".join((key + "=" + value).encode("utf-8") + b"\0"
                      for key, value in fields.items())
@@ -178,7 +186,11 @@ def review_scope(req, current):
             "**Reviewed base commit:** " + chr(96) + reviewed[2] + chr(96) + "\n"
             "**Reviewed merge base:** " + chr(96) + reviewed[3] + chr(96))
     if reviewed != current:
-        note += ("\n**Historical review:** the current PR comparison differs; later changes are not covered.")
+        note += ("\n**Historical review:** the current PR comparison differs; later changes are not covered."
+                 "\n**Observed HEAD:** " + chr(96) + current[0] + chr(96) +
+                 "\n**Observed base ref:** " + chr(96) + quote(current[1], safe="/._-") + chr(96) +
+                 "\n**Observed base commit:** " + chr(96) + current[2] + chr(96) +
+                 "\n**Observed merge base:** " + chr(96) + current[3] + chr(96))
     return reviewed, note
 
 
@@ -202,6 +214,51 @@ def verified_review(review, pr, event, commit, body, expected_id=None):
     return url
 
 
+def record_posted_review(review, pr):
+    # Preserve the verified target URL even if later checks fail. This is
+    # evidence of a possible mutation, not a successful comparison or batch.
+    require(type(review["id"]) is int and review["id"] > 0)
+    url = "https://github.com/" + REPOSITORY + "/pull/" + pr + "#pullrequestreview-" + str(review["id"])
+    require(review["html_url"] == url)
+    message = "Review returned; verification pending: " + url
+    print(message, flush=True)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+            summary.write("- " + message + "\n")
+    return url
+
+
+def verify_inline_comments(pr, review_id, commit, requested):
+    # At most 50 requested comments; a 100-item page covers a complete
+    # matching batch. Missing, additional or ambiguous anchors fail closed.
+    endpoint = API + "/pulls/" + pr + "/reviews/" + str(review_id) + "/comments?per_page=100"
+    actual = api(endpoint)
+    require(isinstance(actual, list) and len(actual) == len(requested))
+    expected = Counter((c["path"], c["body"], c["line"], c["side"],
+                        c.get("start_line"), c.get("start_side")) for c in requested)
+    observed = Counter()
+    ids = set()
+    for comment in actual:
+        require(type(comment["id"]) is int and comment["id"] > 0 and comment["id"] not in ids)
+        ids.add(comment["id"])
+        require(type(comment["pull_request_review_id"]) is int
+                and comment["pull_request_review_id"] == review_id)
+        require(comment["user"]["login"] == BOT and comment.get("in_reply_to_id") is None)
+        require(comment["pull_request_url"] == "https://api.github.com/" + API + "/pulls/" + pr)
+        require(comment["original_commit_id"] == commit and comment["commit_id"] == commit)
+        line = comment["original_line"]
+        start = comment["original_start_line"]
+        require(type(line) is int and type(comment["line"]) is int and comment["line"] == line)
+        require(start is None or type(start) is int)
+        require(comment["start_line"] == start)
+        side = comment["side"]
+        start_side = comment["start_side"] if start is not None else None
+        require(side in ("LEFT", "RIGHT") and (start is None or start_side in ("LEFT", "RIGHT")))
+        require(isinstance(comment["path"], str) and isinstance(comment["body"], str))
+        observed[(comment["path"], comment["body"], line, side, start, start_side)] += 1
+    require(observed == expected)
+
+
 def preserve_scope(review):
     commit = sha(review["commit_id"])
     first = "**Reviewed commit:** " + chr(96) + commit + chr(96)
@@ -213,14 +270,25 @@ def preserve_scope(review):
         r"\*\*Reviewed merge base:\*\* \x60[0-9a-f]{40}\x60",
     )
     historical = "**Historical review:** the current PR comparison differs; later changes are not covered."
-    if (separator and len(lines) in (4, 5) and lines[0] == first
+    observed_patterns = (
+        r"\*\*Observed HEAD:\*\* \x60[0-9a-f]{40}\x60",
+        r"\*\*Observed base ref:\*\* \x60(?:[A-Za-z0-9._/-]|%[0-9A-F]{2})+\x60",
+        r"\*\*Observed base commit:\*\* \x60[0-9a-f]{40}\x60",
+        r"\*\*Observed merge base:\*\* \x60[0-9a-f]{40}\x60",
+    )
+    historical_scope = (len(lines) == 9 and lines[4] == historical
+                        and all(re.fullmatch(pattern, line)
+                                for pattern, line in zip(observed_patterns, lines[5:9])))
+    legacy_historical = len(lines) == 5 and lines[4] == historical
+    if (separator and len(lines) >= 4 and lines[0] == first
             and all(re.fullmatch(pattern, line) for pattern, line in zip(patterns, lines[1:4]))
-            and (len(lines) == 4 or lines[4] == historical)):
+            and (len(lines) == 4 or historical_scope or legacy_historical)):
         return prefix
     return first + "\n**Original scope details unavailable:** this edit does not extend the reviewed revision."
 
 
 def publish_review(req):
+    require_verdict_enabled(req)
     pr = req["pull_request_number"]
     endpoint = API + "/pulls/" + pr + "/reviews"
     if req["review_operation"] == "update":
@@ -252,11 +320,18 @@ def publish_review(req):
     if req["comments"]:
         payload["comments"] = req["comments"]
     result = api(endpoint, "POST", payload)
+    record_posted_review(result, pr)
     url = verified_review(result, pr, event, reviewed[0], body)
-    report_url(url)
+    if req["comments"]:
+        try:
+            verify_inline_comments(pr, result["id"], reviewed[0], req["comments"])
+        except (PublicationBlocked, OSError, ValueError, KeyError, TypeError, AttributeError,
+                RecursionError, subprocess.SubprocessError):
+            raise PublicationBlocked("Review was posted, but inline comments could not be verified. Inspect the original review; do not retry automatically.") from None
     after, facts_after = comparison(pr)
     if after != before or ((event != "COMMENT" or req["comments"]) and facts_after["draft"]) or (event == "APPROVE" and facts_after["auto_merge"] is not None):
         raise PublicationBlocked("Review was posted, but the target changed. Do not treat it as current or retry automatically.")
+    report_url(url)
 
 
 def comment_facts(comment, pr, expected_id=None, body=None):
