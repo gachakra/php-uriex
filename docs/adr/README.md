@@ -1,0 +1,17 @@
+# Architecture Decision Records
+
+Records describe architectural decisions and their rationale. Accepted decisions are distinguished from proposed alternatives and superseded decisions. An accepted design decision does not imply that its implementation has been completed.
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-separate-uri-components-from-path-policies.md) | Separate URI components from path and comparison policies | Accepted (component scope only; implementation pending) |
+| [0002](0002-separate-component-selection-from-url-composition.md) | Separate component selection from URL composition | Proposed |
+| [0003](0003-structural-representation-of-uri-values.md) | Structural representation of URI values | Accepted (native-backed representation and construction direction; implementation pending) |
+| [0004](0004-path-structure-and-relative-references.md) | Path structure and relative references | Accepted (relative-path policy direction); Proposed (details) |
+| [0005](0005-separate-formatting-normalization-and-representation.md) | Separate formatting, normalization and representation | Proposed (separation and retirement of generic formatting adopted) |
+| [0006](0006-compose-uri-component-value-objects-and-operation-families.md) | Compose URI component value objects and operation families | Proposed |
+| [0007](0007-separate-uri-values-from-behavioral-policies.md) | Separate URI values from behavioral policies | Accepted (initial v1 policy API, storage, lifecycle and serialization direction; implementation pending) |
+| [0008](0008-distinguish-raw-decoded-encoded-and-normalized-representations.md) | Distinguish raw, decoded, encoded and normalized representations | Proposed |
+| [0009](0009-structural-path-relationships-and-query-transformation.md) | Structural path relationships and query transformation | Proposed |
+
+ADRs 0001 and 0002 retain their original decisions and proposals, with follow-up sections dated 2026-12-06. ADR 0003 retains its original proposal and records the accepted native-backed representation and runtime evidence in a follow-up dated 2026-12-09. ADRs 0004–0006 retain their earlier proposals and have dated follow-ups identifying superseded decisions. ADR 0007 records the policy direction and the accepted initial v1 contract in a follow-up dated 2026-12-09. ADR 0008 records the encoding direction. ADR 0009 records prospective path and query operations grounded in application use cases. The later records refine the design direction; unresolved alternatives and illustrative APIs are not implemented specifications.
