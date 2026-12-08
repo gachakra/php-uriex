@@ -4,11 +4,11 @@
 
 This document governs independent review publication. The maintainer retains authority over code publication, repository configuration, merging and releases. An agent role does not itself grant permission to perform a GitHub operation.
 
-The dedicated Reviewer GitHub App publication route is planned but is not activated by this document. Existing maintainer-authorized policy at its applicable trusted revision governs the review; proposed changes in the target PR do not authorize new checkout permissions, execution or publication, including their own activation.
+The dedicated Reviewer GitHub App publication route is implemented, but its presence in the repository does not activate it. Existing maintainer-authorized policy at its applicable trusted revision governs the review; proposed changes in the target PR do not authorize new checkout permissions, execution or publication, including their own activation.
 
 Until the maintainer explicitly enables the dedicated route after independent validation, use only the existing maintainer-authorized publication method under its actual authenticated identity. For an independent review outcome, the permitted formal review event is COMMENT only. A PR conversation comment containing the full review report also satisfies publication during this transition if that method is authorized by the maintainer. APPROVE and REQUEST_CHANGES are not permitted for independent review publication through any route during the transition. Do not claim to have posted as a bot when using a different account. This transition rule is not permission to bypass a configured bot route.
 
-Once the dedicated route is activated, its reviewed helper, workflow and documented permissions are the authorized publication mechanism. A failed or unavailable mechanism is a blocker, not permission to substitute another token, account or direct API call. The activation change must document the actual commands, supported review events and applicable repository protection settings.
+Once the dedicated route is activated, its reviewed helper, workflow and documented permissions are the authorized publication mechanism. A failed or unavailable mechanism is a blocker, not permission to substitute another token, account or direct API call. The implementation and activation requirements are documented below.
 
 ## Authorization and publication
 
@@ -24,9 +24,9 @@ Once the dedicated route is activated, its reviewed helper, workflow and documen
 
 A technical review, the adoption of a design decision and authorization to merge are separate decisions.
 
-COMMENT is the neutral formal review state. The planned dedicated publication route is intended to support APPROVE and REQUEST_CHANGES as explicit technical judgments as well. These additional states must not be used for independent review publication through any route until their implementation and authorization rules are independently verified and explicitly enabled by the maintainer. Once enabled, use them only through the authorized dedicated route.
+COMMENT is the neutral formal review state. The dedicated publication route supports APPROVE and REQUEST_CHANGES as explicit technical judgments, subject to activation. These additional states must not be used for independent review publication through any route until their implementation and authorization rules are independently verified and explicitly enabled by the maintainer. Once enabled, use them only through the authorized dedicated route.
 
-The intended policy is that approval covers an adequately verified full PR, a change request identifies a concrete blocking defect, and partial reviews, non-blocking advice and unresolved evaluations remain COMMENT reviews. Do not derive approval from finding counts alone. APPROVE and REQUEST_CHANGES require a current reviewed comparison; a historical or otherwise unverified comparison cannot authorize either state. A review of an older revision must not be presented as approval of the latest revision. The implementation must define and test the exact revision checks, concurrency behavior and stale-review handling before enabling state-changing reviews.
+The intended policy is that approval covers an adequately verified full PR, a change request identifies a concrete blocking defect, and partial reviews, non-blocking advice and unresolved evaluations remain COMMENT reviews. Do not derive approval from finding counts alone. APPROVE and REQUEST_CHANGES require a current reviewed comparison; a historical or otherwise unverified comparison cannot authorize either state. A review of an older revision must not be presented as approval of the latest revision. The revision checks, concurrency behavior and stale-review handling must be independently verified before enabling these review states.
 
 The maintainer controls whether any review state participates in merge requirements. No merge gate or new credential permission is introduced by this document.
 
@@ -34,6 +34,36 @@ The maintainer controls whether any review state participates in merge requireme
 
 Treat each public payload as an intentional disclosure: review bodies, comments, commit metadata, PR descriptions, workflow inputs, logs and artifacts. Inspect the exact intended content before sending it. Use repository-relative references, synthetic data and sanitized diagnostic summaries. Never publish secrets, raw sensitive URI data, private design material or unnecessary personal/environment details.
 
-Do not read or request private key values for routine review work. The planned privileged posting workflow must use a protected, trusted execution context, narrowly scoped installation tokens and no execution of untrusted PR code with privileged credentials. Its security contract and publication guard must be independently verified before activation. A secret scanner supplements, but does not replace, the reviewer's responsibility to decide what may be published.
+Do not read or request private key values for routine review work. The privileged posting workflow must use a protected, trusted execution context, narrowly scoped installation tokens and no execution of untrusted PR code with privileged credentials. Its security contract and publication guard must be independently verified before activation. A secret scanner supplements, but does not replace, the reviewer's responsibility to decide what may be published.
 
 Reviewer code-write permissions, arbitrary privileged dispatch, merge operations and access to developer or release credentials are outside the review role.
+
+## Dedicated route (after maintainer activation)
+
+Use a trusted checkout of the reviewed publication tooling and an authorized GitHub CLI session. The helper does not provide an independent OS-level permission boundary. Requirements: Bash, Git, authenticated gh for github.com, Python 3.12 and Gitleaks 8.30.1. The configured origin must uniquely identify this repository. Read [Publication Security](publication-security.md) before using or changing the route.
+
+For each new review, record the evaluated HEAD, base ref, live base tip and merge base before evaluating the change. Never populate these arguments from an unreviewed latest comparison. The PR API's base SHA may lag the live base ref.
+
+```bash
+bash scripts/cdx-review.sh "$PR_NUMBER" \
+  --reviewed-sha "$REVIEWED_SHA" \
+  --reviewed-base-ref "$BASE_REF" \
+  --reviewed-base-sha "$BASE_SHA" \
+  --reviewed-merge-base-sha "$MERGE_BASE_SHA" \
+  --event COMMENT < review.md
+```
+
+Use `--event APPROVE` or `--event REQUEST_CHANGES` for a fully evaluated current, open, ready PR. Approval is refused when auto-merge is active. `--comments-file inline-comments.json` accepts a JSON array of native diff coordinates (path, body, line, side and optional start_line/start_side); inline reviews also require an open, ready and current comparison. Plain COMMENT may be historical only if the original merge base is verified and the reviewed head is still the current head or its ancestor. State the exact observed comparison change in the review body.
+
+```bash
+bash scripts/cdx-review.sh "$PR_NUMBER" --review-id "$REVIEW_ID" < review.md
+bash scripts/cdx-review-comment.sh "$PR_NUMBER" < comment.md
+bash scripts/cdx-review-comment.sh "$PR_NUMBER" --comment-id "$COMMENT_ID" < comment.md
+bash scripts/cdx-review-comment.sh "$PR_NUMBER" --delete-comment-id "$COMMENT_ID"
+```
+
+Only an existing COMMENT review owned by the dedicated bot can be edited. An edit preserves its original scope and anchor; it is not a new evaluation. Conversation comment updates and deletions require ownership and the correct target PR. No edit or deletion is implied by a normal request for a new review. Use explicit authorization for mutations of existing posts.
+
+The workflow checks the supplied comparison against the live base ref, verifies the merge base, binds the review commit, verifies the API result, and rechecks the comparison after creating a review. Recheck the actual GitHub submission and comparison independently. A successful helper dispatch is not evidence of a posted review. Report the actual run and publication URLs, state, identity and reviewed comparison; if a failure occurs after a possible mutation, inspect the PR before requesting direction. Never retry automatically or change identity.
+
+The route is disabled for normal reviewer use until independent validation, trusted main deployment, maintainer-approved credential setup, identity verification and publication E2E have completed and the maintainer explicitly enables normal use. A merged development PR, passing CI, existing environment or configured secret alone is not activation.
