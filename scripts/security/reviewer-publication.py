@@ -247,10 +247,12 @@ def verify_inline_comments(pr, review_id, commit, requested):
         require(comment["pull_request_url"] == "https://api.github.com/" + API + "/pulls/" + pr)
         require(comment["original_commit_id"] == commit and comment["commit_id"] == commit)
         line = comment["original_line"]
-        start = comment["original_start_line"]
+        start = comment.get("original_start_line")
+        current_start = comment.get("start_line")
         require(type(line) is int and type(comment["line"]) is int and comment["line"] == line)
         require(start is None or type(start) is int)
-        require(comment["start_line"] == start)
+        require(current_start is None or type(current_start) is int)
+        require(current_start == start)
         side = comment["side"]
         start_side = comment["start_side"] if start is not None else None
         require(side in ("LEFT", "RIGHT") and (start is None or start_side in ("LEFT", "RIGHT")))

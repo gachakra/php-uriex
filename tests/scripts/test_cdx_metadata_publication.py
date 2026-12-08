@@ -31,6 +31,7 @@ if args == ["auth", "status"]:
     sys.exit(0)
 assert args == ["workflow", "run", "cdx-review.yml", "--ref", "main", "--repo", "github.com/gachakra/php-uriex", "--json"]
 Path(os.environ["FIXTURE_DISPATCH"]).write_text(json.dumps(json.load(sys.stdin)))
+sys.stdout.write(os.environ.get("FIXTURE_RUN_OUTPUT", ""))
 ''', encoding="utf-8")
         gh.chmod(0o755)
         self.env = {k: v for k, v in os.environ.items()
@@ -93,6 +94,24 @@ Path(os.environ["FIXTURE_DISPATCH"]).write_text(json.dumps(json.load(sys.stdin))
         ):
             self.assertEqual(self.run_helper("cdx-review-comment.sh", *args).returncode, 0)
             self.assertEqual(json.loads(self.log.read_text()), expected)
+
+    def test_dispatch_reports_only_validated_run_url(self):
+        url = "https://github.com/gachakra/php-uriex/actions/runs/12345"
+        for output, expected in (
+            (url + "\n", "Workflow run: " + url),
+            ("", "no verified run URL returned"),
+            ("https://github.com/example/other/actions/runs/12345\n", "no verified run URL returned"),
+            (url + "?unexpected=private\n", "no verified run URL returned"),
+            ("synthetic raw diagnostic\n" + url + "\n", "no verified run URL returned"),
+        ):
+            with self.subTest(output=output):
+                self.env["FIXTURE_RUN_OUTPUT"] = output
+                result = self.run_helper("cdx-review-comment.sh", "42", "body")
+                self.assertEqual(result.returncode, 0)
+                self.assertIn(expected.encode(), result.stdout)
+                self.assertNotIn(b"synthetic raw diagnostic", result.stdout)
+                self.assertNotIn(b"?unexpected=private", result.stdout)
+                self.assertNotIn(b"github.com/example/other", result.stdout)
 
     def test_unapproved_origin_cannot_dispatch(self):
         self.git("config", "remote.origin.url", "https://github.com/example/other.git")

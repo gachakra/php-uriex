@@ -68,6 +68,14 @@ class TrustBoundaryTests(unittest.TestCase):
                     self.assertEqual(token_steps, [])
                     self.assertNotIn("environment", job)
 
+    def test_formal_verdict_gate_is_supplied_to_both_preflight_and_publication(self):
+        variable = "CDX_REVIEW_FORMAL_VERDICTS_ENABLED"
+        expression = "$" + "{{ vars." + variable + " }}"
+        for job, name in (("verify-publication-input", "Inspect dispatch payload before privileged execution"),
+                          ("post-review", "Publish reviewer review")):
+            step = next(step for step in self.document["jobs"][job]["steps"] if step.get("name") == name)
+            self.assertEqual(step["env"][variable], expression)
+
     def test_nonprivileged_jobs_and_pinned_checkouts(self):
         for name, job in self.document["jobs"].items():
             if name in ("verify-dispatch-helper", "verify-publication-input"):

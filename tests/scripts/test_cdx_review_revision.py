@@ -29,6 +29,32 @@ def request(event="COMMENT", **extra):
 
 
 class ReviewRevisionTests(unittest.TestCase):
+    def setUp(self):
+        # Only synthetic tests opt in. The actual trusted workflow defaults to disabled.
+        environment = patch.dict(os.environ, {"CDX_REVIEW_FORMAL_VERDICTS_ENABLED": "true"})
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    def test_formal_verdicts_default_to_disabled_in_both_execution_paths(self):
+        for event in ("APPROVE", "REQUEST_CHANGES"):
+            for value in (None, "", "false", "TRUE", "1", " true"):
+                with self.subTest(event=event, value=value), patch.dict(os.environ):
+                    if value is None:
+                        os.environ.pop("CDX_REVIEW_FORMAL_VERDICTS_ENABLED", None)
+                    else:
+                        os.environ["CDX_REVIEW_FORMAL_VERDICTS_ENABLED"] = value
+                    with patch.object(reviewer, "api") as api, \
+                         patch.object(reviewer.subprocess, "run") as scanner:
+                        with self.assertRaises(reviewer.PublicationBlocked):
+                            reviewer.publish_review(request(event))
+                        with self.assertRaises(reviewer.PublicationBlocked):
+                            reviewer.preflight({}, request(event))
+                        api.assert_not_called()
+                        scanner.assert_not_called()
+                    reviewer.require_verdict_enabled(request("COMMENT"))
+        reviewer.require_verdict_enabled(request("APPROVE"))
+        reviewer.require_verdict_enabled(request("REQUEST_CHANGES"))
+
     def test_all_verdicts_are_bound_and_verified(self):
         for event in reviewer.STATES:
             with self.subTest(event=event):
@@ -85,6 +111,68 @@ class ReviewRevisionTests(unittest.TestCase):
                 with self.assertRaises(reviewer.PublicationBlocked):
                     reviewer.review_scope(request(), (NEWER, "develop", BASE, MERGE))
 
+    def test_historical_disclosure_preserves_base_only_movement_and_retarget(self):
+        for current in ((HEAD, "develop", NEWER, MERGE),
+                        (HEAD, "main", NEWER, BASE)):
+            with self.subTest(current=current), patch.object(reviewer, "merge_base", return_value=MERGE):
+                _, note = reviewer.review_scope(request(), current)
+                self.assertIn("Historical review:", note)
+                for label, value in zip(("HEAD", "base ref", "base commit", "merge base"), current):
+                    self.assertIn("**Observed " + label + ":** " + chr(96) + value + chr(96), note)
+                self.assertEqual(reviewer.preserve_scope({"commit_id": HEAD,
+                                 "body": note + "\n\nOriginal report"}), note)
+
+    def test_inline_batch_is_read_back_before_success(self):
+        comments = [
+            {"path": "src/Example.php", "body": "First", "line": 7, "side": "RIGHT"},
+            {"path": "src/Example.php", "body": "Second", "line": 11, "side": "LEFT",
+             "start_line": 9, "start_side": "LEFT"},
+        ]
+        facts = {"draft": False, "auto_merge": None}
+        endpoint = reviewer.API + "/pulls/42/reviews"
+
+        def returned_comment(c, cid):
+            return {**c, "id": cid, "pull_request_review_id": 123, "user": BOT,
+                    "pull_request_url": "https://api.github.com/" + reviewer.API + "/pulls/42",
+                    "commit_id": HEAD, "original_commit_id": HEAD, "original_line": c["line"],
+                    "start_line": c.get("start_line"), "original_start_line": c.get("start_line"),
+                    "start_side": c.get("start_side")}
+
+        correct = [returned_comment(c, i + 1) for i, c in enumerate(comments)]
+        invalid = [correct[:1], correct + [correct[0]], [correct[0], correct[0]]]
+        for key, value in (("user", {"login": "fixture"}), ("body", "wrong"),
+                           ("path", "src/Other.php"), ("original_line", 8),
+                           ("line", 8), ("side", "LEFT"), ("original_commit_id", NEWER),
+                           ("commit_id", NEWER), ("pull_request_review_id", 124),
+                           ("pull_request_url", "https://api.github.com/example/other/pulls/42")):
+            invalid.append([dict(correct[0], **{key: value}), correct[1]])
+        invalid.append([correct[0], dict(correct[1], original_start_line=10)])
+        invalid.append([correct[0], dict(correct[1], start_side="RIGHT")])
+        for batch, succeeds in [(list(reversed(correct)), True)] + [(v, False) for v in invalid]:
+            with self.subTest(succeeds=succeeds):
+                def fake_api(path, method="GET", payload=None, **kwargs):
+                    if method == "POST":
+                        self.assertEqual(path, endpoint)
+                        self.assertEqual(payload["comments"], comments)
+                        return {"id": 123, "user": BOT, "state": "COMMENTED",
+                                "commit_id": HEAD, "body": payload["body"], "html_url": REVIEW_URL}
+                    self.assertEqual(path, endpoint + "/123/comments?per_page=100")
+                    return batch
+                with patch.object(reviewer, "comparison", return_value=(CURRENT, facts)), \
+                     patch.object(reviewer, "merge_base", return_value=MERGE), \
+                     patch.object(reviewer, "api", side_effect=fake_api) as api, \
+                     patch.object(reviewer, "record_posted_review", return_value=REVIEW_URL) as posted, \
+                     patch.object(reviewer, "report_url") as report:
+                    if succeeds:
+                        reviewer.publish_review(request(comments=comments))
+                        report.assert_called_once_with(REVIEW_URL)
+                    else:
+                        with self.assertRaisesRegex(reviewer.PublicationBlocked, "inline comments could not be verified"):
+                            reviewer.publish_review(request(comments=comments))
+                        report.assert_not_called()
+                    self.assertEqual(api.call_count, 2)
+                    posted.assert_called_once()
+
     def test_pr_api_base_sha_is_not_used_as_live_tip(self):
         pr = {"number": 42, "state": "open", "draft": False, "auto_merge": None,
               "head": {"sha": HEAD}, "base": {"sha": NEWER, "ref": "develop",
@@ -116,11 +204,13 @@ class ReviewRevisionTests(unittest.TestCase):
             (CURRENT, facts), (CURRENT, facts), ((NEWER, "develop", BASE, MERGE), facts)]), \
              patch.object(reviewer, "merge_base", return_value=MERGE), \
              patch.object(reviewer, "api", side_effect=fake_api) as api, \
+             patch.object(reviewer, "record_posted_review", return_value=REVIEW_URL) as posted, \
              patch.object(reviewer, "report_url") as report:
             with self.assertRaises(reviewer.PublicationBlocked):
                 reviewer.publish_review(request("APPROVE"))
             api.assert_called_once()
-            report.assert_called_once_with(REVIEW_URL)
+            posted.assert_called_once()
+            report.assert_not_called()
 
     def test_response_identity_state_anchor_body_and_target_must_match(self):
         original = {"id": 123, "user": BOT, "state": "APPROVED", "commit_id": HEAD,
