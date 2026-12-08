@@ -1,0 +1,294 @@
+name: CDX Review
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+  workflow_dispatch:
+    inputs:
+      surface:
+        description: Review or pull request conversation comment
+        required: true
+        default: review
+        type: choice
+        options:
+          - review
+          - comment
+          - verify-identity
+      review_operation:
+        description: Create or update a review
+        required: true
+        default: create
+        type: choice
+        options:
+          - create
+          - update
+      pull_request_number:
+        description: Pull request number to receive the review
+        required: true
+        type: number
+      review_id:
+        description: Existing review ID to update
+        required: false
+        type: string
+      reviewed_sha:
+        description: Full reviewed commit SHA for a create operation
+        required: false
+        type: string
+      reviewed_base_ref:
+        description: Reviewed base branch name for every new review
+        required: false
+        type: string
+      reviewed_base_sha:
+        description: Reviewed live base branch commit SHA for every new review
+        required: false
+        type: string
+      reviewed_merge_base_sha:
+        description: Reviewed comparison merge-base commit SHA for every new review
+        required: false
+        type: string
+      review_body:
+        description: Review body to post
+        required: false
+        type: string
+      review_event:
+        description: Technical review verdict (COMMENT is the default)
+        required: false
+        default: COMMENT
+        type: choice
+        options:
+          - COMMENT
+          - APPROVE
+          - REQUEST_CHANGES
+      review_comments:
+        description: Optional JSON array of inline diff comments for a new review
+        required: false
+        type: string
+      comment_operation:
+        description: Create, update, or delete a pull request conversation comment
+        required: false
+        default: create
+        type: choice
+        options:
+          - create
+          - update
+          - delete
+      comment_id:
+        description: Existing review Bot conversation comment ID to update or delete
+        required: false
+        type: string
+      comment_body:
+        description: Pull request conversation comment body
+        required: false
+        type: string
+
+permissions: {}
+
+jobs:
+  verify-review-bot:
+    # Privileged dispatch requires the public protected main execution boundary.
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '453718940' &&
+      github.repository == 'gachakra/php-uriex' &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/cdx-review.yml@refs/heads/main', github.repository) &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      inputs.surface == 'verify-identity'
+    environment: cdx-review-privileged
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Create review GitHub App token
+        id: review-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+        with:
+          client-id: ${{ vars.CDX_REVIEW_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_REVIEW_PRIVILEGED_PRIVATE_KEY_V1 }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-pull-requests: read
+
+      - name: Verify review bot can access pull request
+        env:
+          APP_SLUG: ${{ steps.review-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.review-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pull_request_number }}
+        run: |
+          set -euo pipefail
+          if [[ "$APP_SLUG" != 'gachakra-cdx-review' ]]; then
+            echo 'Unexpected Reviewer GitHub App identity.' >&2
+            exit 65
+          fi
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 64
+          if ! gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" --silent >/dev/null 2>&1; then
+            echo 'Reviewer identity access check failed.' >&2
+            exit 65
+          fi
+
+  verify-dispatch-helper:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Check helper syntax
+        run: |
+          bash -n scripts/cdx-review.sh
+          bash -n scripts/cdx-review-comment.sh
+      - name: Run credential-free regression tests
+        run: python3 -B -m unittest discover -s tests/scripts -p 'test_cdx_*.py'
+
+  verify-publication-input:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '453718940' &&
+      github.repository == 'gachakra/php-uriex' &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == 'gachakra/php-uriex/.github/workflows/cdx-review.yml@refs/heads/main' &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      (inputs.surface == 'review' || inputs.surface == 'comment')
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install checksum-pinned Gitleaks
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=gitleaks_8.30.1_linux_x64.tar.gz
+          install_dir="$RUNNER_TEMP/publication-scanner-bin"
+          mkdir -p "$install_dir"
+          cd "$install_dir"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' --tlsv1.2 \
+            "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/$archive" -o "$archive"
+          printf '%s  %s\n' '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' "$archive" | sha256sum --check
+          tar -xzf "$archive" gitleaks
+          printf '%s\n' "$install_dir" >> "$GITHUB_PATH"
+      - name: Inspect dispatch payload before privileged execution
+        env:
+          CDX_REVIEW_FORMAL_VERDICTS_ENABLED: ${{ vars.CDX_REVIEW_FORMAL_VERDICTS_ENABLED }}
+        run: python3 -B scripts/security/reviewer-publication.py preflight
+
+  post-review:
+    needs: verify-publication-input
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '453718940' &&
+      github.repository == 'gachakra/php-uriex' &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == 'gachakra/php-uriex/.github/workflows/cdx-review.yml@refs/heads/main' &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      inputs.surface == 'review'
+    environment: cdx-review-privileged
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Create review GitHub App token
+        id: review-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+        with:
+          client-id: ${{ vars.CDX_REVIEW_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_REVIEW_PRIVILEGED_PRIVATE_KEY_V1 }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-pull-requests: write
+      - name: Publish reviewer review
+        env:
+          CDX_REVIEW_FORMAL_VERDICTS_ENABLED: ${{ vars.CDX_REVIEW_FORMAL_VERDICTS_ENABLED }}
+          APP_SLUG: ${{ steps.review-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.review-token.outputs.token }}
+          COMPARE_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/security/reviewer-publication.py review
+
+  manage-pr-comment:
+    needs: verify-publication-input
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '453718940' &&
+      github.repository == 'gachakra/php-uriex' &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == 'gachakra/php-uriex/.github/workflows/cdx-review.yml@refs/heads/main' &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      inputs.surface == 'comment'
+    environment: cdx-review-privileged
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Create review GitHub App token
+        id: review-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+        with:
+          client-id: ${{ vars.CDX_REVIEW_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_REVIEW_PRIVILEGED_PRIVATE_KEY_V1 }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-pull-requests: write
+      - name: Publish reviewer comment
+        env:
+          APP_SLUG: ${{ steps.review-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.review-token.outputs.token }}
+          COMPARE_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/security/reviewer-publication.py comment
