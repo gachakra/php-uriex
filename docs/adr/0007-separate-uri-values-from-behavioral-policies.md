@@ -239,3 +239,29 @@ URI equality is independent of retained policy settings. The raw structural rela
 Before the v1 policy-bearing implementation is accepted, assert defaults, typed lookup, duplicate and unsupported rejection, order independence, partial updates, immediate invariant application and preservation of unrelated raw components. Cover both host/path change directions, all conditional cases, encoded versus literal dots, case conversion without percent-triplet rewriting, malformed input before policy application, independent raw-port/numeric-port consistency, legacy and versioned round trips, unknown/missing settings, invalid versions, invariant-inconsistent payloads, sensitive exception paths and immutable policy retention. Test the supported PHP minimum and a selected current patch. Feature-specific tests should cover receiver inheritance and raw-versus-policy-inclusive equality as those operations are introduced.
 
 The native-backed foundation and initial policies are committed to v1 scope. The two may be reviewed in separate PRs, but neither selectable policies without round-trip support nor a structural-only release is the intended v1 milestone. This decision is not an implementation or release approval, and no production runtime verification is claimed.
+
+### Final-review clarification: v1 acceptance and restoration boundaries (2026-12-09)
+
+The [final independent design review](https://github.com/gachakra/php-uriex/pull/7#pullrequestreview-6246936109) identified a missing v1 acceptance condition. Merely exposing, retrieving and serializing the initial policy settings is insufficient: valid parse() inputs already satisfy the host/path structural dependency, withPolicies() does not change a valid path under the conditional policy, and reference resolution has a separate contract.
+
+**v1 must include at least one public component construction or replacement operation that allows a nonempty host and a nonempty rootless path to be supplied together as an intended tuple.** It must exercise all three WhenRelativePathWithHost cases through the public API, not only through an internal finalizer test. This is a release acceptance condition, not a prerequisite for starting the structural-only increment. Settle the specific method signature in the relevant implementation PR; ordinary component replacement, rather than a policy-specific convenience API, is the intended direction. Other proposed operation families retain their individual status.
+
+With no scheme, userinfo, port, query or fragment, the intended host 'example.com', path '../Orders' and default case policy (Preserve) must yield the following public behavior:
+
+| WhenRelativePathWithHost | Expected result |
+| --- | --- |
+| Throw | Reject the operation |
+| ToAbsolutePreservingDots | '//example.com/../Orders' |
+| ToAbsoluteRemovingDots | '//example.com/Orders' |
+
+Test these outcomes at the public entry point, including retention of effective policies on successful results and immutability of the receiver where applicable. Retain the wider regression requirements above, including both host/path change directions, literal versus encoded dots and rejection of malformed data before a conversion could discard it.
+
+Clarify the serialized reader contract above:
+
+- Version 1 requires exactly the top-level keys 'version', 'raw' and 'policies', independently of key order. Reject additional or missing keys, non-integer or unknown versions, malformed values and unsupported/missing policy settings. The presence of the version key, even with a null value, selects the versioned reader; it must never fall back to legacy handling.
+- When the version key is absent, retain the existing legacy reader contract: require a string 'raw', ignore unrelated extra keys as the existing reader does, validate the URI, restore the exact spelling and use the fixed legacy settings ToAbsolutePreservingDots and Preserve. Legacy writers produced only 'raw'; preserving the reader's existing tolerance does not make extra fields part of a supported legacy policy format. No legacy extra field may alter effective policies.
+- Restoration does not broaden native parser acceptance. A raw value accepted on a newer PHP patch may be rejected on an older supported patch; reject it rather than silently repairing it. Check unknown top-level fields, missing keys, null version, key-order independence, legacy extra-key tolerance and inconsistent retained invariants in regression tests.
+
+The [final independent probe review](https://github.com/gachakra/php-uriex/pull/14#pullrequestreview-6246937386) also reports an independent isolated PHP/ext-uri 8.6.0 run of all 151 probe observations, exact component rendering for 49/49 accepted parse cases, and 11/11 explicit resolution expectations. An additional 4,807-reference synthetic matrix found no raw reconstruction or numeric-port mismatch among 3,787 inputs accepted by the current HttpUri; the existing PHPUnit suite passed 42 tests and 581 assertions on that runtime. These are reviewer-reported observations on the existing baseline and probe, not verification of the pending implementation. The production tests must independently assert expected raw port spelling/presence, native numeric consistency and extraction from native-derived results; a replay check that supplies its own raw-port input is not sufficient evidence by itself. Retain the PHP 8.5 minimum-version and selected-current-patch regression requirement.
+
+No storage or policy redesign is introduced here. The structural foundation can proceed once authorized; the v1 acceptance conditions must be satisfied before the v1 release. No production changes or runtime tests are performed by this documentation clarification.
