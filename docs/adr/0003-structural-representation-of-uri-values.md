@@ -90,7 +90,7 @@ The current structure becomes the explicit value, with construction policies sep
 
 ## Follow-up decision: native-backed structural representation (2026-12-09)
 
-**Accepted storage direction; implementation pending.** This follow-up resolves the storage alternatives in the original proposal. The earlier verification section is retained as the historical investigation plan. Detailed API signatures, internal helper types, policy lifecycle, normalization and serialized schema remain subject to their individual contracts and implementation review.
+**Accepted storage direction; implementation pending.** This follow-up resolves the storage alternatives in the original proposal. The earlier verification section is retained as the historical investigation plan. Detailed API signatures, internal component helper types and normalization remain subject to their individual contracts and implementation review. The subsequent follow-up in ADR 0007 records the accepted initial policy lifecycle, internal policy aggregate and serialization schema.
 
 ### Runtime evidence
 
@@ -136,7 +136,7 @@ Use a shared final-state construction path for component-driven operations:
 
 1. Obtain a temporary raw tuple from the retained value, or collect intended raw values from construction inputs.
 2. Apply the requested component changes atomically; do not create intermediate completed values solely to sequence native mutations.
-3. Apply only the explicitly applicable retained policies. In particular, the conditional host/rootless-path rule in ADR 0004 is evaluated before a native operation can hide the intended rootless path. Empty and already rooted paths are not triggers.
+3. Validate the component inputs before policy conversion can hide malformed data, then apply only the explicitly applicable retained policies in the library-defined order (ADR 0007). In particular, the conditional host/rootless-path rule in ADR 0004 is evaluated before a native operation can hide the intended rootless path. Empty and already rooted paths are not triggers.
 4. Validate the supported HTTP(S) structural dependencies and lexical roles, render the intended post-policy tuple, and parse the result through native RFC 3986 validation.
 5. Compare the reparsed raw tuple, including raw port and presence, to the intended post-policy tuple. Reject unexpected repairs, delimiter injection or reinterpretation; successful parsing or raw-string replay alone is insufficient.
 6. Construct the new immutable value with consistent native state, raw port and effective policies.
@@ -167,7 +167,7 @@ The selected representation avoids duplicate permanent component fields and allo
 ### Remaining implementation gates
 
 - Verify the new construction and rendering paths against the existing parse/accessor/value/serialization and security regression tests, adding focused tests at the supported minimum and a selected current patch. Test null/empty/zero/padded ports, compressed and mapped IPv6, delimiter boundaries and unchanged raw fields. Investigate mismatches rather than changing accepted input or spelling contracts incidentally.
-- Define the policy application order and lifecycle, supported typed lookup, legacy defaults, and versioned serialization/restoration rules in ADR 0007 before implementing dependent policy APIs. The effective policies must survive serialization; native serialization is not an acceptable substitute. The exact wire schema remains open.
+- Implement and verify the initial policy application order, lifecycle, typed internal HttpUriPolicies aggregate, supported lookup, fixed legacy defaults and versioned serialization/restoration contract recorded in ADR 0007's follow-up. The effective policies must survive serialization; native serialization is not an acceptable substitute. The initial policies belong to v1, even if the structural foundation and policy implementation are reviewed in separate PRs.
 - Define raw structural equality using the current raw tuple independently of native equals() and retained policies; keep normalized comparison explicit and separate (ADRs 0006 and 0007). The exact comparison APIs remain proposed.
 - Keep further normalization, resolution, component value objects and comparison/difference contracts staged; the storage decision does not imply adoption of every proposed operation or completion of independent review.
 

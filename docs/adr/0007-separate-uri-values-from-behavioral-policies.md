@@ -1,8 +1,10 @@
 # ADR 0007: Separate URI values from behavioral policies
 
-- Status: Accepted (conceptual separation and initial policy direction); Proposed (shared API and lifecycle details)
+- Status: Accepted (initial v1 policy API, storage, lifecycle and serialization direction); implementation pending
 - Date: 2026-12-06
 - Related: [ADR 0003](0003-structural-representation-of-uri-values.md), [ADR 0004](0004-path-structure-and-relative-references.md), [ADR 0005](0005-separate-formatting-normalization-and-representation.md), [ADR 0006](0006-compose-uri-component-value-objects-and-operation-families.md), [ADR 0008](0008-distinguish-raw-decoded-encoded-and-normalized-representations.md)
+
+> The dated follow-up resolves the principal initial policy contracts; earlier proposals are retained for context.
 
 ## Context
 
@@ -129,3 +131,111 @@ The shared type and API should be no broader than actual supported behavior. Int
 ## Verification and consequences
 
 Specify a deterministic validation/application pipeline, typed lookup, default retrieval, duplicate/unsupported rejection, immutable retention, policy-change behavior, equality and serialization tests before implementation. Verify preservation of URI structure, sensitivity boundaries, and native PHP 8.5 raw behavior. Test no-op and multi-policy operations and the behavior of two equal URI values with different policies. The conceptual decisions are adopted; API and lifecycle details remain proposed and no implementation or runtime verification is claimed.
+
+## Follow-up decision: v1 policy contract (2026-12-09)
+
+**Accepted design direction and initial policy lifecycle; implementation pending.** The two initial policies are core v1 features, not optional post-v1 enhancements. The native-backed structural foundation and policies may be implemented in separate, consecutive commits or development PRs for focused verification. Do not treat completion of the foundation alone as completion of v1. Other proposed operation families are not assigned a release scope by this decision.
+
+This follow-up adopts the shared API and lifecycle direction above and resolves the principal policy implementation gates identified in the independent architecture review and re-review of [PR #7](https://github.com/gachakra/php-uriex/pull/7). Detailed contracts for subsequent operation families remain staged.
+
+### Effective policies and public API
+
+Retain HttpUriPolicy as a marker interface and the two concrete enums defined above. The initially supported types form a closed set; implementing the marker does not make an arbitrary policy implementation supported.
+
+- parse(value, ...policies) selects effective settings from the supplied enum cases and defaults. Preserve the existing value parameter and sensitive-argument contract.
+- policies() returns an associative snapshot keyed by the fully qualified concrete policy class names, including both effective defaults.
+- policy(string $type): HttpUriPolicy returns the matching concrete enum. Express the relationship with PHPDoc template T of HttpUriPolicy, class-string<T> and return T. Runtime lookup must verify supported types and return the corresponding case, not rely solely on annotations.
+- withPolicies(...policies) replaces only the supplied types on a new immutable value; unspecified settings remain unchanged. Explicitly selecting the default case is sufficient to reset that setting.
+- Reject duplicate types within a single request, even if the cases match, and unsupported types or lookup keys. There is no first-wins or last-wins handling of duplicate policy types in the initial API.
+- Neither argument order nor the order of retrieved settings affects behavior or equality. No per-operation override or global mutable policy setting is introduced.
+
+The defaults are WhenRelativePathWithHost::ToAbsolutePreservingDots and SchemeAndHostCase::Preserve. No policy-specific getter, general configuration object, or public policy-set constructor is required. The exact namespace layout and exception classes are implementation details to verify against the existing public contracts.
+
+### Internal policy state
+
+Use an internal final readonly value object, HttpUriPolicies, to hold the effective policy set, with one enum-typed property per supported policy. Illustrative shape:
+
+~~~php
+/** @internal */
+final readonly class HttpUriPolicies {
+
+    public function __construct(
+        public WhenRelativePathWithHost $whenRelativePathWithHost
+            = WhenRelativePathWithHost::ToAbsolutePreservingDots,
+
+        public SchemeAndHostCase $schemeAndHostCase
+            = SchemeAndHostCase::Preserve,
+    ) {}
+}
+~~~
+
+HttpUri retains this aggregate alongside its native URI and raw port (ADR 0003). Centralize default selection, supported-type and duplicate validation, immutable partial changes, typed lookup, comparison and scalar serialization mapping in the policy-management boundary. This need not introduce executable policy objects; application of policies to URI components remains part of the URI construction contract.
+
+Direct enum-typed properties on HttpUri would also provide type guarantees, but couple its internal constructor and state to every new policy. A generic class-string-to-policy map permits easier extension but does not enforce the precise key/value correspondence through PHP native property types. The typed aggregate offers a cohesive responsibility without exposing a new public value type. Its constructor visibility, helpers and namespace are implementation details. Keep policies() as an array snapshot rather than exposing the internal aggregate.
+
+### Application and lifecycle
+
+Explicit component operations specify the intended change; the effective policy set determines how that change is realized. A caller who has chosen LowerCase may pass uppercase host spelling to withHost() without repeating a conversion or overriding the policy. The result is lowercase. Replacement and callable transformation are subject to the same policy, even when the supplied value explicitly uses another case. If exact uppercase spelling is wanted, change the policy explicitly to Preserve first. Preserve means no additional case conversion, not a ban on an intentional transformation.
+
+~~~php
+$uri = HttpUri::parse(
+    '../Orders',
+    WhenRelativePathWithHost::ToAbsoluteRemovingDots,
+    SchemeAndHostCase::LowerCase,
+);
+
+// Candidate component-operation API; policy behavior is the decision.
+$uri->withHost('EXAMPLE.COM')->value();
+// '//example.com/Orders'
+~~~
+
+The default policies retain the existing parse/value behavior. A conditional policy change does not modify an already valid path. Enabling LowerCase immediately converts existing scheme and host values as well as future inputs. Switching back to Preserve does not restore previous spelling. Only scheme and host are within the case policy's scope; it does not decode data, rewrite other components, or perform general normalization. For implementation, preserve percent-triplet spelling while lowercasing applicable ASCII letters in scheme and host, including hexadecimal letters in IP literals without expanding or recompressing the address. Verify this detailed case rule against native behavior and ADRs 0005 and 0008.
+
+Retain the receiver's effective settings on immutable derivatives, including a builder derived from an existing URI. A replacement donor provides component data, not its policies. Reference resolution uses RFC resolution independently of the host/rootless-path policy; validate the resolved structure and apply the receiver's applicable invariant policies. Thus resolve(reference) and resolveAgainst(base) can yield different raw spellings when their receivers have different case settings. Do not promise unconditional raw equality across receivers.
+
+Exact selection observes the current raw values without transformation. A composition must retain its selected values and roles; it is not a general construction-repair operation. If an exact composition cannot preserve the structural or maintained invariants, reject it instead of silently modifying selected data. For ordinary replacement and transformation, raw input or donor values are candidates subject to the receiver's policies. The donor-absence contract and detailed composition/replacement APIs remain open.
+
+### Deterministic application stages
+
+For component-driven construction and mutation, use the shared checked boundary in ADR 0003:
+
+1. Resolve and validate the effective policy set, and collect requested component inputs. Reject malformed component data before a policy could hide it (including a literal NUL, malformed percent encoding or prohibited unencoded delimiters). Distinguish lexical validity of individual inputs from validity of the final combined tuple. Do not reject the specific host/rootless-path combination before its applicable conditional policy can act.
+2. Assemble the intended raw tuple atomically, without intermediate completed URI values.
+3. Apply WhenRelativePathWithHost to the nonempty rootless-path/nonempty-host combination only, as specified in ADR 0004. Reject under Throw; otherwise prepend a slash, removing only literal dot segments when requested. Empty and already rooted paths and standalone relative references are unchanged.
+4. Apply SchemeAndHostCase to the resulting scheme and host.
+5. Validate final HTTP(S) structural dependencies and lexical roles, render and parse through the native RFC 3986 API, compare against the intended post-policy tuple, and create the immutable result. Preserve raw-port consistency and the sensitive-input boundary in ADR 0003.
+
+Initial parsing validates the supplied text with native parsing and existing security guards before extracting the original tuple; it does not repair malformed references. Restoration of serialized state is a separate validation path, not ordinary policy-driven construction. The concrete component input validation implementation is to be reviewed; do not introduce a general replacement URI parser or treat policy conversion as validation.
+
+The order is defined by the library, not the order of policy arguments. The initial two policies have distinct scopes; no priority registry, generic policy engine, or combination enumeration is needed. Future overlapping policies may use a deliberately specified later-applied-wins rule or specialized combination behavior. Such a rule would be a library-defined order, not a user-argument-order convention. It is not a current conflict resolution guarantee, cannot override final structural validity, and must not leave a claimed maintained invariant silently violated. Consider combination abstractions only if actual use cases justify them; no external enum-library dependency is introduced by this decision.
+
+### Versioned serialization and restoration
+
+Preserve the current raw URI and every effective setting, including default cases, as scalar data. Use a schema version independent of the package version and stable wire identifiers independent of PHP namespaces. The adopted initial policy-bearing schema is:
+
+~~~php
+[
+    'version'  => 1,
+    'raw'      => 'https://example.com:00443/orders',
+    'policies' => [
+        'WhenRelativePathWithHost' => 'ToAbsolutePreservingDots',
+        'SchemeAndHostCase'        => 'LowerCase',
+    ],
+]
+~~~
+
+The displayed policy keys and case names are stable wire identifiers for version 1. Map them explicitly to supported enum cases; do not resolve arbitrary class names or derive compatibility from future namespace/case renames. The keys are independent of ordering. No native URI object, internal policy object, callback, or executable policy is part of this payload.
+
+For version 1, require the integer version, a string raw reference and an associative policies array with exactly the two supported keys and valid string identifiers. Reject unknown versions, unsupported/missing settings and malformed payloads. A serialized associative array represents one value per key; duplicate keys already collapsed by PHP decoding cannot be detected by the resulting array validation. Do not claim duplicate detection of the original encoded byte stream. Future schema evolution must preserve the meaning of existing versions explicitly rather than substitute then-current defaults.
+
+Continue to accept the legacy unversioned raw-only payload produced by the existing implementation. Restore its exact raw spelling and the fixed legacy effective settings ToAbsolutePreservingDots and Preserve, regardless of future defaults. A versioned payload with an invalid version must not fall back to legacy handling. Preserve the existing raw-only wire form during a separately reviewed structural-only refactor if policies have not yet been exposed. Once selectable policies are supported, write the policy-bearing form, including defaults.
+
+Restoration validates a completed state. Unlike parse() or withPolicies(), it must not transform the serialized raw value to make it fit its policy settings. Reject inconsistent state (for example, an uppercase host under LowerCase), malformed or unsupported URI structure, or lost raw fidelity. The conditional relative-path policy is retained for future operations, not a license to repair an invalid saved structure. Reconstruct the native object and supplemental raw port through the checked representation boundary, verify that the current raw value is exactly the saved string, verify all maintained invariants, and initialize the immutable value only after all checks pass. Serialization can contain sensitive URI data and does not redact it; retain the established sanitized exception and sensitive-argument contracts.
+
+### Equality and verification
+
+URI equality is independent of retained policy settings. The raw structural relation compares current component values and presence, including raw port. The proposed equalsIncludingPolicies() extends that relation with equality of the effective policy set, independent of argument order. Different policies can produce different future values without changing current URI equality. Normalized comparison and selected-component comparison remain separate operation contracts; their exact public signatures and edge cases are not settled here.
+
+Before the v1 policy-bearing implementation is accepted, assert defaults, typed lookup, duplicate and unsupported rejection, order independence, partial updates, immediate invariant application and preservation of unrelated raw components. Cover both host/path change directions, all conditional cases, encoded versus literal dots, case conversion without percent-triplet rewriting, malformed input before policy application, independent raw-port/numeric-port consistency, legacy and versioned round trips, unknown/missing settings, invalid versions, invariant-inconsistent payloads, sensitive exception paths and immutable policy retention. Test the supported PHP minimum and a selected current patch. Feature-specific tests should cover receiver inheritance and raw-versus-policy-inclusive equality as those operations are introduced.
+
+The native-backed foundation and initial policies are committed to v1 scope. The two may be reviewed in separate PRs, but neither selectable policies without round-trip support nor a structural-only release is the intended v1 milestone. This decision is not an implementation or release approval, and no production runtime verification is claimed.
