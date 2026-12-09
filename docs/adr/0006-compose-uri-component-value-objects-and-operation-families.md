@@ -1,6 +1,6 @@
 # ADR 0006: Compose URI component value objects and operation families
 
-- Status: Proposed (architectural direction; formatting family superseded by follow-up)
+- Status: Partially adopted (implemented HTTP URI operation families); Proposed (component value objects and advanced comparison/difference)
 - Date: 2026-12-06
 - Related: [ADR 0001](0001-separate-uri-components-from-path-policies.md), [ADR 0002](0002-separate-component-selection-from-url-composition.md), [ADR 0003](0003-structural-representation-of-uri-values.md), [ADR 0004](0004-path-structure-and-relative-references.md), [ADR 0005](0005-separate-formatting-normalization-and-representation.md)
 
@@ -175,3 +175,9 @@ These are candidate APIs, not implemented or fully typed contracts. A transform 
 The alternative of accepting a callable in replace() is viable but mixes replacement of a value with computation from the existing value. Prefer the separate transformation concept provisionally; determine exact method names and signatures when implementing the replacement family. Native functions and component-specific operations may suffice in small cases.
 
 The delivery roadmap above remains illustrative. Replace the generic formatting step with explicit output controls and the relevant policy/transform work; prioritize policy contracts and native raw-fidelity experiments before implementing dependent operations. Query encoding, path segment data and IDNA require separate design work (ADR 0008). No implementation, tests or dependencies are added here.
+
+## Follow-up: initial stable scope and implementation status (2026-12-10)
+
+The operation families for HTTP URI inspection, construction, selection, composition, replacement, transformation, policy, representation, normalization, resolution and exact/scoped comparison are implemented. Their concrete contracts are recorded in ADRs 0001–0005, 0007 and 0010–0013. The candidate generic formatting family remains superseded. No component value object or difference API is implemented or adopted by this update.
+
+The first stable release will establish this core plus the inspection conveniences and executable examples; it will not wait for every proposed component abstraction or advanced comparison. See [ADR 0014](0014-establish-http-uri-core-as-initial-stable-scope.md) for the release-scope decision and [the roadmap](../roadmap.md) for planned increments. The historical API examples, directory layout and delivery sequence above remain illustrative, not commitments. Preserve the scalar access contracts when considering richer component interfaces; evaluate paths and queries before adopting further abstractions.

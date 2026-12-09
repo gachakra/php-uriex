@@ -29,3 +29,7 @@ Validate the intended normalized tuple exactly before applying retained maintain
 ## Consequences
 
 Normalization remains separate from resolution, representation, replacement and structural equality. The operation does not promise routing equivalence, security validation or suitability as an HTTP request target. No new policy type, normalization engine or serialization schema is introduced. Runtime integration and independent verification are separate from design adoption.
+
+## Follow-up: initial stable scope and implementation status (2026-12-10)
+
+Implemented and merged in [PR #29](https://github.com/gachakra/php-uriex/pull/29). The [independent review](https://github.com/gachakra/php-uriex/pull/29#pullrequestreview-6266512081) reported all 256 percent-encoded byte values across five components and 19,680 generated normalization inputs, including 474 expected role-conflict rejections. It independently verified idempotence, policy interactions, serialized restoration and normalization/resolution non-commutativity on PHP 8.5.0, 8.5.13 and 8.6.0. The [matching CI](https://github.com/gachakra/php-uriex/actions/runs/48369795890) passed. These are reported verification results at that reviewed revision, not blanket claims for future revisions.
