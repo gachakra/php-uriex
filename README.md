@@ -34,9 +34,9 @@ flowchart TB
     end
     subgraph Many["<span style='font-size:20px;font-weight:600'>Multiple compositions</span>"]
         direction LR
-        O["Origin<br/>Scheme + Host + Port<br/>https://example.com:8443"]
-        B["Authority<br/>UserInfo + Host + Port<br/>//reader@example.com:8443"]
-        C["Path_Query<br/>Path + Query<br/>/products/?page=2"]
+        O["Origin<br/>Scheme + Host + Port<br/><span style='white-space:nowrap'>https://example.com:8443</span>"]
+        B["Authority<br/>UserInfo + Host + Port<br/><span style='white-space:nowrap'>//reader@example.com:8443</span>"]
+        C["Path_Query<br/>Path + Query<br/><span style='white-space:nowrap'>/products/?page=2</span>"]
         O ~~~ B ~~~ C
     end
     One --> Many
