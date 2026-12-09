@@ -1,6 +1,6 @@
 # ADR 0007: Separate URI values from behavioral policies
 
-- Status: Accepted (initial v1 policy API, storage, lifecycle and serialization direction); implementation pending
+- Status: Accepted (policy API, lifecycle, maintained invariants and serialization implemented)
 - Date: 2026-12-06
 - Related: [ADR 0003](0003-structural-representation-of-uri-values.md), [ADR 0004](0004-path-structure-and-relative-references.md), [ADR 0005](0005-separate-formatting-normalization-and-representation.md), [ADR 0006](0006-compose-uri-component-value-objects-and-operation-families.md), [ADR 0008](0008-distinguish-raw-decoded-encoded-and-normalized-representations.md)
 
@@ -277,3 +277,7 @@ Within one operation, conditional rooting and any requested literal dot-segment 
 Serialization writes version 2 with exactly three effective policy identifiers. The version 1 reader retains its exact two-key contract and explicitly supplies RepeatedPathSlashes::Preserve. The legacy unversioned reader also uses fixed historical Preserve. Version 2 rejects unknown or missing identifiers and raw states inconsistent with Collapse; restoration never applies conversion. This preserves the meaning of the older schema independently of future defaults.
 
 See [behavioral policies](../http-uri-policies.md) and [ADR 0005](0005-separate-formatting-normalization-and-representation.md) for the distinction from transient slash representations.
+
+## Follow-up: initial stable scope and implementation status (2026-12-10)
+
+The initial policy aggregate, lookup, checked lifecycle, equality and serialization are implemented. RepeatedPathSlashes is included in the version 2 writer, while the version 1 and unversioned readers retain their fixed historical interpretation. The maintained policies survive replacement, builder construction, normalization and resolution under the respective adopted contracts. Exact composition and restoration remain validation-only. See the [current policy guide](../http-uri-policies.md) for the implemented behavior. The older pending implementation and probe language above records historical context, not an open release gate.

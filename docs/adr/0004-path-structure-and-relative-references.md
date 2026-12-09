@@ -1,6 +1,6 @@
 # ADR 0004: Path structure and relative references
 
-- Status: Accepted (relative-path policy direction); Proposed (detailed API and implementation)
+- Status: Accepted (host/path construction policy and resolution implemented); Proposed (component-level path operations)
 - Date: 2026-12-06
 - Related: [ADR 0001](0001-separate-uri-components-from-path-policies.md), [ADR 0002](0002-separate-component-selection-from-url-composition.md), [ADR 0003](0003-structural-representation-of-uri-values.md), [ADR 0005](0005-separate-formatting-normalization-and-representation.md)
 
@@ -158,3 +158,7 @@ A base ending in /shop/items instead of /shop/items/ produces /orders for this r
 ### Remaining verification
 
 Verify the native PHP 8.5 APIs before choosing storage, component conversion or resolution implementations. Test both directions of host/path changes, all three policies, empty/root paths, repeated slashes, encoded dots, first-segment colons, structural-role preservation, reference resolution and policy changes. No runtime or implementation result is claimed here.
+
+## Follow-up: initial stable scope and implementation status (2026-12-10)
+
+The conditional host/path policy is implemented under ADR 0007 and the checked replacement/builder contracts in ADRs 0010 and 0011. Both resolve() and resolveAgainst() are implemented under ADR 0012; they retain receiver policies and use native reference resolution before maintained conversions. Path boundaries can be inspected on the current raw path. Component-level append/prepend, segment relationships and relative-path operations remain proposals under ADRs 0006 and 0009, not implied by the initial stable scope.

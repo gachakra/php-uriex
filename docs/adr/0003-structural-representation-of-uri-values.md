@@ -1,6 +1,6 @@
 # ADR 0003: Structural representation of URI values
 
-- Status: Accepted (native-backed representation and construction direction); implementation pending; dependent contracts remain proposed
+- Status: Accepted (native-backed representation and checked construction implemented; dependent proposals tracked separately)
 - Date: 2026-12-06
 - Related: [ADR 0001](0001-separate-uri-components-from-path-policies.md), [ADR 0002](0002-separate-component-selection-from-url-composition.md), [ADR 0004](0004-path-structure-and-relative-references.md), [ADR 0005](0005-separate-formatting-normalization-and-representation.md)
 
@@ -172,3 +172,7 @@ The selected representation avoids duplicate permanent component fields and allo
 - Keep further normalization, resolution, component value objects and comparison/difference contracts staged; the storage decision does not imply adoption of every proposed operation or completion of independent review.
 
 No production code, public API, dependency or release is changed by this decision. The recorded direction is accepted; the implementation and independent verification remain separate.
+
+## Follow-up: initial stable scope and implementation status (2026-12-10)
+
+The native-backed representation and raw-port supplement were implemented in PR #22. Subsequent PRs #25–#30 added maintained policies and versioned serialization, selection and exact composition, representation, atomic replacement and construction, normalization and resolution, and inspection predicates. The checked tuple boundary is now shared by replacement and the builder; native resolution and selective native normalization follow ADRs 0012 and 0013. The historical implementation gates above describe the earlier state, not current outstanding work. See [ADR 0014](0014-establish-http-uri-core-as-initial-stable-scope.md) for the adopted initial stable scope and verification references.

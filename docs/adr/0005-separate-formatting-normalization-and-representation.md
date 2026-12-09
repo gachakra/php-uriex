@@ -1,6 +1,6 @@
 # ADR 0005: Separate formatting, normalization and representation
 
-- Status: Accepted (separation, retirement of generic formatting and slash representation contract); Proposed (normalization details)
+- Status: Accepted (separation, retirement of generic formatting, slash representation and explicit normalization)
 - Date: 2026-12-06
 - Related: [ADR 0001](0001-separate-uri-components-from-path-policies.md), [ADR 0002](0002-separate-component-selection-from-url-composition.md), [ADR 0003](0003-structural-representation-of-uri-values.md), [ADR 0004](0004-path-structure-and-relative-references.md)
 
@@ -144,3 +144,7 @@ The pure UriSlash enum contains AuthorityPrefix, Leading and Trailing. The value
 The original scheme and host determine authority-prefix and path-boundary applicability. Removing a scheme-less authority prefix does not remove the authority itself. A hostless empty or root path remains intact. For host-bearing empty or slash-only paths, without Trailing removes the entire optional path; with Leading or Trailing can add a single slash to an empty path if Trailing removal is not requested. Leading removal never removes a host/path boundary. This explicit precedence resolves overlapping positions without treating a valid option as an error. Other path boundary options act independently. Raw percent triplets, interior slashes, and non-path components remain untouched.
 
 The default representation, component getters, equality, string casting and serialization are unchanged. A projected string is not guaranteed to parse as the same URI. See [the representation contract](../http-uri-representation.md) for examples.
+
+## Follow-up: initial stable scope and implementation status (2026-12-10)
+
+The maintained case and repeated-slash policies are implemented under ADR 0007. The transient slash representation contract is implemented independently. Explicit normalize() is implemented under [ADR 0013](0013-explicit-http-uri-normalization-with-relative-path-preservation.md), not a generic formatting mode or persistent normalization setting. Rootless dot-segment preservation, percent normalization and the rejection of authority-shaped hostless results follow that later decision. Additional comparison or normalization options remain uncommitted proposals.
