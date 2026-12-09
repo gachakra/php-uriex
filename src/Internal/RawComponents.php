@@ -14,20 +14,13 @@ use InvalidArgumentException;
 final readonly class RawComponents {
 
     public function __construct(
-        #[\SensitiveParameter]
-        public ?string $scheme,
-        #[\SensitiveParameter]
-        public ?string $userInfo,
-        #[\SensitiveParameter]
-        public ?string $host,
-        #[\SensitiveParameter]
-        public ?string $port,
-        #[\SensitiveParameter]
-        public string  $path,
-        #[\SensitiveParameter]
-        public ?string $query,
-        #[\SensitiveParameter]
-        public ?string $fragment,
+        #[\SensitiveParameter] public ?string $scheme,
+        #[\SensitiveParameter] public ?string $userInfo,
+        #[\SensitiveParameter] public ?string $host,
+        #[\SensitiveParameter] public ?string $port,
+        #[\SensitiveParameter] public string  $path,
+        #[\SensitiveParameter] public ?string $query,
+        #[\SensitiveParameter] public ?string $fragment,
     ) {}
 
     /**
