@@ -6,6 +6,7 @@ namespace Tests;
 
 use InvalidArgumentException;
 use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\HttpUriComponent;
 use Notonza\PhpUriEx\HttpUriPolicy;
 use Notonza\PhpUriEx\Internal\HttpUriPolicies;
 use Notonza\PhpUriEx\Internal\RawComponents;
@@ -200,11 +201,12 @@ final class HttpUriExceptionTest extends TestCase {
                     continue;
                 }
 
-                // Only the closed, already validated settings may be visible.
+                // Only closed component selectors and already validated settings may be visible.
                 self::assertTrue(
                     $argument instanceof HttpUriPolicies
                         || $argument instanceof SchemeAndHostCase
-                        || $argument instanceof WhenRelativePathWithHost,
+                        || $argument instanceof WhenRelativePathWithHost
+                        || $argument instanceof HttpUriComponent,
                     'Unexpected unredacted library argument.',
                 );
             }
