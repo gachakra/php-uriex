@@ -94,6 +94,8 @@ $uri->as(HttpUriComposition::Path_Query)->value();
 
 HttpUriComposition implements UriComposition, whose mask() and components() expose the integer mask and selected component enum cases in declaration order. HttpUri::as() accepts only the concrete HttpUriComposition enum, not an arbitrary mask or another implementation.
 
+For custom composition enums using UriCompositionTrait, componentCases() must provide the relevant component vocabulary in declaration order. The trait preserves that order without sorting or checking it independently. mask() checks integer backing and nonnegativity; components() also validates the supplied vocabulary and mask membership.
+
 A pattern does not require all selected components to be present. Missing values stay missing, and an unselected path becomes the empty string. For example, applying Origin to a relative path can produce the empty reference. No default port or root path is invented. The receiver remains unchanged and the result retains its effective policies.
 
 The exact composition must itself be valid. Unlike ordinary replacement, composition does not apply rooting, dot removal or case conversion to repair selected components.

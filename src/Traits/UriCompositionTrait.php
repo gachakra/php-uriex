@@ -15,11 +15,18 @@ use LogicException;
  */
 trait UriCompositionTrait {
 
-    /** @return list<TComponent> */
+    /**
+     * Return the component vocabulary in its enum declaration order.
+     * The provider is responsible for this order; the trait preserves it
+     * without sorting or independently verifying the declaration order.
+     *
+     * @return list<TComponent>
+     */
     abstract protected static function componentCases(): array;
 
     /**
      * Return the nonnegative integer backing mask.
+     * This checks integer backing and nonnegativity, not vocabulary membership.
      *
      * Example:
      * HttpUriComposition::Origin->mask(); // 0b0001101
@@ -35,7 +42,8 @@ trait UriCompositionTrait {
     }
 
     /**
-     * Expand the mask using the provided component cases, in their declaration order.
+     * Expand the mask in the order supplied by the component-case provider.
+     * Validate the vocabulary and mask membership; the provider must supply declaration order.
      *
      * Example:
      * HttpUriComposition::Path_Query->components();

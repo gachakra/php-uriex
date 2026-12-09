@@ -525,6 +525,8 @@ The exact composition vocabulary, error contract, selection signatures, and inte
 
 **Accepted for implementation.** Adopt the preceding follow-up's sixteen HttpUriComposition cases, case names and masks. Derive backing values from HttpUriComponent cases and masks rather than maintaining independent binary literals. These are initial named patterns, not all possible subsets. Retain the generic UriComposition interface with mask(): int and components(): array (list of its component enum type). Use a UriCompositionTrait with a scheme-specific component-case provider to expand a mask in component declaration order. Its integer backing, distinct positive single-bit components and absence of unknown bits must be enforced, not merely assumed from the BackedEnum PHPDoc bound. Invalid trait configuration is a programming error (LogicException). The generic interface is an inspection contract; it does not expand HttpUri's accepted composition vocabulary.
 
+The componentCases() provider must return the relevant component enum vocabulary in declaration order. The trait preserves the supplied order; it neither sorts the cases nor independently verifies their declaration order. This is a provider contract, not an additional runtime guarantee for invalid implementations. mask() checks only integer backing and nonnegativity. components() additionally validates the supplied vocabulary (including its enum identity and distinct positive single-bit values) and rejects mask bits outside that vocabulary. The built-in HttpUriComposition provider returns HttpUriComponent::cases() in declaration order. No additional generic registry or order-validation mechanism is required.
+
 ~~~php
 public function as(HttpUriComposition $composition): self;
 ~~~

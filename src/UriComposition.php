@@ -15,6 +15,7 @@ interface UriComposition {
 
     /**
      * Return the selected component bits.
+     * This inspection does not by itself guarantee vocabulary validation.
      *
      * Example:
      * HttpUriComposition::Origin->mask(); // HttpUriComponent::ORIGIN
@@ -23,6 +24,7 @@ interface UriComposition {
 
     /**
      * Return the selected component cases in declaration order.
+     * Implementations are responsible for preserving that order.
      *
      * Example:
      * HttpUriComposition::Path_Query->components();
