@@ -1,5 +1,8 @@
 # PHP UriEx
 
+[![Latest Stable Version](https://img.shields.io/packagist/v/notonza/php-uriex)](https://packagist.org/packages/notonza/php-uriex)
+<br><sup>v1.0.0 released on December 10, 2026.</sup>
+
 **One URI, multiple compositions.**
 
 UriEx stands for **URI Extension**, enabling flexible, explicit, and expressive URI manipulation in PHP.

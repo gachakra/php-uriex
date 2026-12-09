@@ -1,7 +1,7 @@
 {
     "name": "notonza/php-uriex",
     "type": "library",
-    "description": "Component-oriented URI manipulation for PHP.",
+    "description": "Immutable URI objects, component-level operations, and structured composition for PHP >= 8.5.",
     "keywords": [
         "php",
         "uri",
