@@ -112,6 +112,71 @@ final class HttpUriResolutionTest extends TestCase {
         self::assertSame('https://example.com/a/c', $relative->resolveAgainst(HttpUri::parse('HTTPS://EXAMPLE.COM/a/b/'))->value());
     }
 
+    public function testInheritedPathIsNotNormalizedDuringResolution(): void {
+        $base = HttpUri::parse('https://example.com/a//./%2e/../b?old#old');
+
+        foreach ([
+            ['', 'https://example.com/a//./%2e/../b?old'],
+            ['?', 'https://example.com/a//./%2e/../b?'],
+            ['#', 'https://example.com/a//./%2e/../b?old#'],
+            ['?#', 'https://example.com/a//./%2e/../b?#'],
+        ] as [$reference, $expected]) {
+            $ref = HttpUri::parse($reference);
+
+            self::assertSame($expected, $base->resolve($ref)->value());
+            self::assertSame($expected, $ref->resolveAgainst($base)->value());
+        }
+
+        self::assertSame('https://example.com?#', HttpUri::parse('https://example.com?old')
+            ->resolve(HttpUri::parse('?#'))->value());
+    }
+
+    #[DataProvider('relativeBases')]
+    public function testReverseResolutionRejectsRelativeBase(string $base): void {
+        $this->expectException(InvalidArgumentException::class);
+
+        HttpUri::parse('https://example.com')->resolveAgainst(HttpUri::parse($base));
+    }
+
+    public function testInvalidBaseRedactsLibraryArguments(): void {
+        $original = (string) ini_get('zend.exception_ignore_args');
+        ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $base = HttpUri::parse('/fixture-secret');
+            $ref  = HttpUri::parse('https://fixture-secret@example.com');
+
+            foreach ([
+                static fn() => $base->resolve($ref),
+                static fn() => $ref->resolveAgainst($base),
+            ] as $operation) {
+                try {
+                    $operation();
+                    self::fail('Expected InvalidArgumentException.');
+                } catch (InvalidArgumentException $exception) {
+                    self::assertNull($exception->getPrevious());
+                    self::assertStringNotContainsString('fixture-secret', $exception->getMessage());
+                    self::assertStringNotContainsString('fixture-secret', $exception->getTraceAsString());
+
+                    foreach ($exception->getTrace() as $frame) {
+                        if (($frame['class'] ?? null) !== HttpUri::class) {
+                            continue;
+                        }
+
+                        foreach ($frame['args'] ?? [] as $argument) {
+                            self::assertTrue(
+                                $argument instanceof \SensitiveParameterValue
+                                || $argument instanceof \Notonza\PhpUriEx\Internal\HttpUriPolicies,
+                            );
+                        }
+                    }
+                }
+            }
+        } finally {
+            ini_set('zend.exception_ignore_args', $original);
+        }
+    }
+
     #[DataProvider('relativeBases')]
     public function testRelativeBaseIsRejected(string $base): void {
         $this->expectException(InvalidArgumentException::class);

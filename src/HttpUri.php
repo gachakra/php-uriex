@@ -647,9 +647,10 @@ final readonly class HttpUri implements Stringable {
 
         // Resolution chooses an entire authority, not independently mixed fields.
         // Compare inherited raw fields as well as checking the native-derived port.
-        $authority = $reference->host() !== null ? $reference : $base;
-        $query     = $reference->scheme() === null && $reference->host() === null
-            && $reference->path() === '' && $reference->query() === null
+        $authority    = $reference->host() !== null ? $reference : $base;
+        $inheritsPath = $reference->scheme() === null && $reference->host() === null
+            && $reference->path() === '';
+        $query        = $inheritsPath && $reference->query() === null
             ? $base->query()
             : $reference->query();
 
@@ -657,6 +658,7 @@ final readonly class HttpUri implements Stringable {
             || $raw->userInfo !== $authority->userInfo()
             || $raw->host !== $authority->host()
             || $raw->port !== $authority->rawPort()
+            || ($inheritsPath && $raw->path !== $base->path())
             || $raw->query !== $query
             || $raw->fragment !== $reference->fragment()) {
             throw new InvalidArgumentException('Resolved URI component representation mismatch.');
