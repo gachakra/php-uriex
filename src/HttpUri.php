@@ -659,7 +659,8 @@ final readonly class HttpUri implements Stringable {
 
     /**
      * Restore a validated completed state without applying conversions.
-     * Version 1 and legacy unversioned references use fixed historical defaults.
+     * Version 1 retains its serialized policies and uses RepeatedPathSlashes::Preserve.
+     * Legacy unversioned references use fixed historical defaults.
      * Redaction applies to this method's arguments, not to PHP's unserialize() caller frame.
      *
      * Example:
