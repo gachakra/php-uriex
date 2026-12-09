@@ -26,15 +26,11 @@ flowchart TB
     subgraph One["One URI"]
         direction TB
         URL["<span style='white-space:nowrap;font-family:monospace;font-size:18px;font-weight:600'><span style='color:#64748b'>https</span>://<span style='color:#be185d'>reader</span>@<span style='color:#0d9488'>example.com</span>:<span style='color:#0891b2'>8443</span><span style='color:#2563eb'>/products/</span>?<span style='color:#b7791f'>page=2</span>#<span style='color:#9333ea'>details</span></span>"]
-        subgraph FirstRow[" "]
+        subgraph Parts[" "]
             direction LR
-            S["Scheme<br/>https"] ~~~ U["UserInfo<br/>reader"] ~~~ H["Host<br/>example.com"] ~~~ P["Port<br/>8443"]
+            S["Scheme<br/>https"] ~~~ U["UserInfo<br/>reader"] ~~~ H["Host<br/>example.com"] ~~~ P["Port<br/>8443"] ~~~ A["Path<br/>/products/"] ~~~ Q["Query<br/>page=2"] ~~~ F["Fragment<br/>details"]
         end
-        subgraph SecondRow[" "]
-            direction LR
-            A["Path<br/>/products/"] ~~~ Q["Query<br/>page=2"] ~~~ F["Fragment<br/>details"]
-        end
-        URL ~~~ FirstRow ~~~ SecondRow
+        URL ~~~ Parts
     end
     subgraph Many["Multiple compositions"]
         direction LR
@@ -45,13 +41,13 @@ flowchart TB
     end
     One --> Many
 
-    classDef scheme fill:#64748b18,stroke:#64748b,font-size:17px,stroke-width:1.5px
-    classDef userinfo fill:#be185d18,stroke:#be185d,font-size:17px,stroke-width:1.5px
-    classDef host fill:#0d948818,stroke:#0d9488,font-size:17px,stroke-width:1.5px
-    classDef port fill:#0891b218,stroke:#0891b2,font-size:17px,stroke-width:1.5px
-    classDef path fill:#2563eb18,stroke:#2563eb,font-size:17px,stroke-width:1.5px
-    classDef query fill:#b7791f18,stroke:#b7791f,font-size:17px,stroke-width:1.5px
-    classDef fragment fill:#9333ea18,stroke:#9333ea,font-size:17px,stroke-width:1.5px
+    classDef scheme fill:#64748b18,stroke:#64748b,font-size:12px,stroke-width:1px
+    classDef userinfo fill:#be185d18,stroke:#be185d,font-size:12px,stroke-width:1px
+    classDef host fill:#0d948818,stroke:#0d9488,font-size:12px,stroke-width:1px
+    classDef port fill:#0891b218,stroke:#0891b2,font-size:12px,stroke-width:1px
+    classDef path fill:#2563eb18,stroke:#2563eb,font-size:12px,stroke-width:1px
+    classDef query fill:#b7791f18,stroke:#b7791f,font-size:12px,stroke-width:1px
+    classDef fragment fill:#9333ea18,stroke:#9333ea,font-size:12px,stroke-width:1px
     class S scheme
     class U userinfo
     class H,O,B host
@@ -62,8 +58,7 @@ flowchart TB
     style URL fill:transparent,stroke:transparent,font-size:18px,font-weight:600
     style One font-size:14px,fill:transparent,stroke:#64748b
     style Many fill:transparent,stroke:#64748b
-    style FirstRow fill:transparent,stroke:transparent
-    style SecondRow fill:transparent,stroke:transparent
+    style Parts fill:transparent,stroke:transparent
     style O font-size:14px
     style B font-size:14px
     style C font-size:14px
