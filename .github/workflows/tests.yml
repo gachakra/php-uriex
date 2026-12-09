@@ -58,6 +58,9 @@ jobs:
             php -d zend.assertions=1 -d assert.exception=1 "$example"
           done
 
+      - name: Verify explicit query separator under alternate PHP configuration
+        run: php -d zend.assertions=1 -d assert.exception=1 -d 'arg_separator.output=&amp;' examples/HttpUri/QueryParameters.php
+
       - name: Run tests on the minimum supported PHP patch
         run: |
           docker run --rm --pull=always --network none --read-only --tmpfs /tmp \

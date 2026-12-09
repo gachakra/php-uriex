@@ -16,10 +16,10 @@ $parameters = [
     'page'    => 1,
 ];
 
-$first = $catalog->withQuery(http_build_query($parameters, encoding_type: PHP_QUERY_RFC3986));
+$first = $catalog->withQuery(http_build_query($parameters, arg_separator: '&', encoding_type: PHP_QUERY_RFC3986));
 
 $parameters['page'] = 2;
-$second = $first->withQuery(http_build_query($parameters, encoding_type: PHP_QUERY_RFC3986));
+$second = $first->withQuery(http_build_query($parameters, arg_separator: '&', encoding_type: PHP_QUERY_RFC3986));
 
 assert($first->value() === 'https://catalog.example.com/books?keyword=science%20fiction&sort=title&page=1');
 assert($second->value() === 'https://catalog.example.com/books?keyword=science%20fiction&sort=title&page=2');
