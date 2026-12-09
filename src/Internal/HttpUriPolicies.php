@@ -6,6 +6,7 @@ namespace Notonza\PhpUriEx\Internal;
 
 use InvalidArgumentException;
 use Notonza\PhpUriEx\HttpUriPolicy;
+use Notonza\PhpUriEx\RepeatedPathSlashes;
 use Notonza\PhpUriEx\SchemeAndHostCase;
 use Notonza\PhpUriEx\WhenRelativePathWithHost;
 
@@ -19,12 +20,14 @@ final readonly class HttpUriPolicies {
     public function __construct(
         public WhenRelativePathWithHost $whenRelativePathWithHost = WhenRelativePathWithHost::ToAbsolutePreservingDots,
         public SchemeAndHostCase        $schemeAndHostCase = SchemeAndHostCase::Preserve,
+        public RepeatedPathSlashes      $repeatedPathSlashes = RepeatedPathSlashes::Preserve,
     ) {}
 
     public static function legacy(): self {
         return new self(
             WhenRelativePathWithHost::ToAbsolutePreservingDots,
             SchemeAndHostCase::Preserve,
+            RepeatedPathSlashes::Preserve,
         );
     }
 
@@ -47,11 +50,30 @@ final readonly class HttpUriPolicies {
             default     => throw new InvalidArgumentException('Invalid serialized HTTP URI policies.'),
         };
 
-        return new self($relativePath, $schemeAndHost);
+        return new self($relativePath, $schemeAndHost, RepeatedPathSlashes::Preserve);
     }
 
-    /** @return array{WhenRelativePathWithHost: string, SchemeAndHostCase: string} */
-    public function toVersionOne(): array {
+    /** @param array<array-key, mixed> $data */
+    public static function fromVersionTwo(#[\SensitiveParameter] array $data): self {
+        if (count($data) !== 3) {
+            throw new InvalidArgumentException('Invalid serialized HTTP URI policies.');
+        }
+
+        $repeatedPathSlashes = match ($data['RepeatedPathSlashes'] ?? null) {
+            'Preserve' => RepeatedPathSlashes::Preserve,
+            'Collapse' => RepeatedPathSlashes::Collapse,
+            default    => throw new InvalidArgumentException('Invalid serialized HTTP URI policies.'),
+        };
+
+        unset($data['RepeatedPathSlashes']);
+
+        $previous = self::fromVersionOne($data);
+
+        return new self($previous->whenRelativePathWithHost, $previous->schemeAndHostCase, $repeatedPathSlashes);
+    }
+
+    /** @return array{WhenRelativePathWithHost: string, SchemeAndHostCase: string, RepeatedPathSlashes: string} */
+    public function toVersionTwo(): array {
         return [
             'WhenRelativePathWithHost' => match ($this->whenRelativePathWithHost) {
                 WhenRelativePathWithHost::Throw                    => 'Throw',
@@ -62,6 +84,10 @@ final readonly class HttpUriPolicies {
                 SchemeAndHostCase::Preserve  => 'Preserve',
                 SchemeAndHostCase::LowerCase => 'LowerCase',
             },
+            'RepeatedPathSlashes' => match ($this->repeatedPathSlashes) {
+                RepeatedPathSlashes::Preserve => 'Preserve',
+                RepeatedPathSlashes::Collapse => 'Collapse',
+            },
         ];
     }
 
@@ -70,6 +96,7 @@ final readonly class HttpUriPolicies {
         return [
             WhenRelativePathWithHost::class => $this->whenRelativePathWithHost,
             SchemeAndHostCase::class        => $this->schemeAndHostCase,
+            RepeatedPathSlashes::class      => $this->repeatedPathSlashes,
         ];
     }
 
@@ -82,6 +109,7 @@ final readonly class HttpUriPolicies {
         $policy = match ($type) {
             WhenRelativePathWithHost::class => $this->whenRelativePathWithHost,
             SchemeAndHostCase::class        => $this->schemeAndHostCase,
+            RepeatedPathSlashes::class      => $this->repeatedPathSlashes,
             default                        => throw new InvalidArgumentException('Unsupported HTTP URI policy type.'),
         };
 
@@ -94,8 +122,9 @@ final readonly class HttpUriPolicies {
 
     /** @param array<array-key, HttpUriPolicy> $policies */
     public function with(#[\SensitiveParameter] array $policies): self {
-        $relativePath  = null;
-        $schemeAndHost = null;
+        $relativePath        = null;
+        $schemeAndHost       = null;
+        $repeatedPathSlashes = null;
 
         foreach ($policies as $policy) {
             if ($policy instanceof WhenRelativePathWithHost) {
@@ -110,19 +139,27 @@ final readonly class HttpUriPolicies {
                 }
 
                 $schemeAndHost = $policy;
+            } elseif ($policy instanceof RepeatedPathSlashes) {
+                if ($repeatedPathSlashes !== null) {
+                    throw new InvalidArgumentException('Duplicate HTTP URI policy type.');
+                }
+
+                $repeatedPathSlashes = $policy;
             } else {
                 throw new InvalidArgumentException('Unsupported HTTP URI policy type.');
             }
         }
 
         return new self(
-            $relativePath  ?? $this->whenRelativePathWithHost,
-            $schemeAndHost ?? $this->schemeAndHostCase,
+            $relativePath        ?? $this->whenRelativePathWithHost,
+            $schemeAndHost       ?? $this->schemeAndHostCase,
+            $repeatedPathSlashes ?? $this->repeatedPathSlashes,
         );
     }
 
     public function equals(#[\SensitiveParameter] self $other): bool {
         return $this->whenRelativePathWithHost === $other->whenRelativePathWithHost
-            && $this->schemeAndHostCase === $other->schemeAndHostCase;
+            && $this->schemeAndHostCase === $other->schemeAndHostCase
+            && $this->repeatedPathSlashes === $other->repeatedPathSlashes;
     }
 }

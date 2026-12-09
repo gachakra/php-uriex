@@ -91,11 +91,12 @@ final class HttpUriTest extends TestCase {
         $uri = HttpUri::parse($value);
 
         self::assertSame([
-            'version'  => 1,
+            'version'  => 2,
             'raw'      => $value,
             'policies' => [
                 'WhenRelativePathWithHost' => 'ToAbsolutePreservingDots',
                 'SchemeAndHostCase'        => 'Preserve',
+                'RepeatedPathSlashes'      => 'Preserve',
             ],
         ], $uri->__serialize());
 

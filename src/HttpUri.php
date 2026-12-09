@@ -22,7 +22,7 @@ final readonly class HttpUri implements Stringable {
 
     /**
      * Parse an HTTP(S) URL or a relative URI reference for use in an HTTP context.
-     * The supplied policies replace their defaults; the scheme/host invariant applies immediately.
+     * The supplied policies replace their defaults; maintained invariants apply immediately.
      * URI arguments are redacted in this library's exception trace frames, not in caller-owned frames.
      *
      * Example:
@@ -90,14 +90,24 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
-     * Render the current raw URI components without normalization.
+     * Render the current raw components, applying only structurally applicable slash options.
+     * Without options, return the exact current reference. The receiver is unchanged.
+     * The result is a string projection, not necessarily a valid or equivalent HTTP URI.
      *
      * Example:
-     * HttpUri::parse('HTTPS://Example.COM:00443/orders?')->value();
-     * // 'HTTPS://Example.COM:00443/orders?'
+     * HttpUri::parse('//example.com/orders///?')->value(
+     *     without: [UriSlash::AuthorityPrefix, UriSlash::Trailing],
+     * ); // 'example.com/orders?'
+     *
+     * @param UriSlash|list<UriSlash> $with
+     * @param UriSlash|list<UriSlash> $without
+     * @throws InvalidArgumentException If an option list is invalid or a case occurs in both arguments.
      */
-    public function value(): string {
-        return $this->rawComponents()->render();
+    public function value(
+        #[\SensitiveParameter] UriSlash|array $with    = [],
+        #[\SensitiveParameter] UriSlash|array $without = [],
+    ): string {
+        return $this->rawComponents()->represent($with, $without);
     }
 
     /**
@@ -378,7 +388,7 @@ final readonly class HttpUri implements Stringable {
         $intended = $this->rawComponents()->project($composition->mask());
         $uri      = self::validateComponents($intended);
 
-        if (!$intended->equals(self::applyCase($intended, $this->effectivePolicies->schemeAndHostCase))) {
+        if (!$intended->equals(self::applyMaintainedPolicies($intended, $this->effectivePolicies))) {
             throw new InvalidArgumentException('URI composition does not satisfy its retained policies.');
         }
 
@@ -427,7 +437,7 @@ final readonly class HttpUri implements Stringable {
         RawComponents   $intended,
         HttpUriPolicies $policies,
     ): self {
-        $final = self::applyCase($intended, $policies->schemeAndHostCase);
+        $final = self::applyMaintainedPolicies($intended, $policies);
 
         if (!$validated->equals($final)) {
             $uri = self::validateComponents($final);
@@ -444,6 +454,26 @@ final readonly class HttpUri implements Stringable {
         }
 
         return $uri;
+    }
+
+    // Conditional rooting and literal dot removal, if needed, have already run.
+    private static function applyMaintainedPolicies(
+        #[\SensitiveParameter]
+        RawComponents   $raw,
+        HttpUriPolicies $policies,
+    ): RawComponents {
+        $raw = self::applyCase($raw, $policies->schemeAndHostCase);
+
+        if ($policies->repeatedPathSlashes === RepeatedPathSlashes::Collapse) {
+            $path = preg_replace('~/{2,}~', '/', $raw->path)
+                ?? throw new InvalidArgumentException('Unable to apply URI path slash policy.');
+
+            if ($path !== $raw->path) {
+                $raw = $raw->withPath($path);
+            }
+        }
+
+        return $raw;
     }
 
     private static function applyCase(
@@ -615,20 +645,21 @@ final readonly class HttpUri implements Stringable {
      * Example:
      * $uri = HttpUri::parse('https://[2001:DB8::1]/');
      * $uri->__serialize()['raw']; // 'https://[2001:DB8::1]/'
-     * $uri->__serialize()['version']; // 1
+     * $uri->__serialize()['version']; // 2
      *
-     * @return array{version: int, raw: string, policies: array{WhenRelativePathWithHost: string, SchemeAndHostCase: string}}
+     * @return array{version: int, raw: string, policies: array{WhenRelativePathWithHost: string, SchemeAndHostCase: string, RepeatedPathSlashes: string}}
      */
     public function __serialize(): array {
         return [
-            'version'  => 1,
+            'version'  => 2,
             'raw'      => $this->value(),
-            'policies' => $this->effectivePolicies->toVersionOne(),
+            'policies' => $this->effectivePolicies->toVersionTwo(),
         ];
     }
 
     /**
      * Restore a validated completed state without applying conversions.
+     * Version 1 retains its serialized policies and uses RepeatedPathSlashes::Preserve.
      * Legacy unversioned references use fixed historical defaults.
      * Redaction applies to this method's arguments, not to PHP's unserialize() caller frame.
      *
@@ -646,18 +677,22 @@ final readonly class HttpUri implements Stringable {
         }
 
         if (array_key_exists('version', $data)) {
-            if ($data['version'] !== 1 || count($data) !== 3 || !is_array($data['policies'] ?? null)) {
+            if (count($data) !== 3 || !is_array($data['policies'] ?? null)) {
                 throw new InvalidArgumentException('Invalid serialized HTTP URI schema.');
             }
 
-            $policies = HttpUriPolicies::fromVersionOne($data['policies']);
+            $policies = match ($data['version']) {
+                1       => HttpUriPolicies::fromVersionOne($data['policies']),
+                2       => HttpUriPolicies::fromVersionTwo($data['policies']),
+                default => throw new InvalidArgumentException('Invalid serialized HTTP URI schema.'),
+            };
         } else {
             $policies = HttpUriPolicies::legacy();
         }
 
         [$uri, $raw] = self::parseReference($data['raw']);
 
-        if (!$raw->equals(self::applyCase($raw, $policies->schemeAndHostCase))) {
+        if (!$raw->equals(self::applyMaintainedPolicies($raw, $policies))) {
             throw new InvalidArgumentException('Serialized URI does not satisfy its retained policies.');
         }
 

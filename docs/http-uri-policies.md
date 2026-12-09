@@ -1,6 +1,6 @@
 # HttpUri behavioral policies
 
-HttpUri keeps the current raw URI components separate from the immutable settings governing future operations. The initial policy types are closed native enums implementing HttpUriPolicy; the marker interface is not a plugin registration mechanism.
+HttpUri keeps the current raw URI components separate from the immutable settings governing future operations. The supported policy types are closed native enums implementing HttpUriPolicy; the marker interface is not a plugin registration mechanism.
 
 ~~~php
 use Notonza\PhpUriEx\HttpUri;
@@ -25,9 +25,10 @@ $uri->value();       // '//example.com/Orders?#'
 | --- | --- |
 | WhenRelativePathWithHost | ToAbsolutePreservingDots |
 | SchemeAndHostCase | Preserve |
+| RepeatedPathSlashes | Preserve |
 
 ~~~php
-$uri->policies(); // array keyed by the two concrete policy class names
+$uri->policies(); // array keyed by the three concrete policy class names
 $uri->policy(SchemeAndHostCase::class); // SchemeAndHostCase::LowerCase
 
 $changed = $uri->withPolicies(WhenRelativePathWithHost::Throw);
@@ -59,7 +60,7 @@ $base->withPath('../Orders')->value();
 // 'https://example.com:00443/Orders?#'
 ~~~
 
-ToAbsoluteRemovingDots roots the path and removes only complete literal dot segments according to RFC 3986 section 5.2.4. Encoded dots are not decoded. Repeated slashes are not collapsed independently of dot removal. This is not reference resolution or general normalization. Invalid syntax is checked before conversion, including malformed percent escapes, literal NUL bytes and unexpected component delimiters.
+ToAbsoluteRemovingDots roots the path and removes only complete literal dot segments according to RFC 3986 section 5.2.4. Encoded dots are not decoded. Dot removal itself does not collapse repeated slashes. This is not reference resolution or general normalization. Invalid syntax is checked before conversion, including malformed percent escapes, literal NUL bytes and unexpected component delimiters.
 
 SchemeAndHostCase::LowerCase applies to the actual stored scheme and host, including when a replacement explicitly supplies uppercase letters. Percent triplets retain their exact spelling. It does not change userinfo, port, path, query or fragment, and does not expand or compress an IP literal. Switching back to Preserve does not recover discarded case spelling. Preserve means no additional case conversion.
 
@@ -76,7 +77,26 @@ $uri->withPolicies(SchemeAndHostCase::Preserve)
 // 'https://EXAMPLE.COM:00443/Orders'
 ~~~
 
-Conditional rooting precedes scheme/host case conversion. Both use the receiver's effective settings; there is no per-operation override. The final raw tuple is checked against native parsing, so a string that parses with different component roles is not accepted as a successful replacement.
+RepeatedPathSlashes::Collapse replaces each run of two or more adjacent literal slashes in the raw path with one slash. Preserve (the default) leaves those runs intact. Authority delimiters, percent-encoded slashes, query and fragment are unaffected. Collapse does not remove dot segments and is not RFC normalization.
+
+~~~php
+use Notonza\PhpUriEx\RepeatedPathSlashes;
+use Notonza\PhpUriEx\UriSlash;
+
+$uri = HttpUri::parse(
+    'https://example.com//a///b//',
+    RepeatedPathSlashes::Collapse,
+    WhenRelativePathWithHost::ToAbsoluteRemovingDots,
+);
+
+$uri->path(); // '/a/b/'
+$uri->value(without: UriSlash::Trailing); // 'https://example.com/a/b'
+$uri->withPath('a//../b')->path(); // '/a/b'
+~~~
+
+Validation of the input precedes all conversions. Conditional rooting and literal dot removal precede slash collapse within the same operation, preserving empty segments until dot removal has interpreted them. Scheme/host case conversion affects independent components. An already-collapsed completed path cannot recover previously removed empty segments when a later operation adds a host or when Preserve is selected.
+
+These conversions use the receiver's effective settings; there is no per-operation override. The final raw tuple is checked against native parsing, so a string that parses with different component roles is not accepted as a successful replacement.
 
 ## Equality
 
@@ -99,17 +119,18 @@ HttpUri::parse('https://example.com:00443/Orders', SchemeAndHostCase::LowerCase)
     ->__serialize();
 
 // [
-//     'version'  => 1,
+//     'version'  => 2,
 //     'raw'      => 'https://example.com:00443/Orders',
 //     'policies' => [
 //         'WhenRelativePathWithHost' => 'ToAbsolutePreservingDots',
 //         'SchemeAndHostCase'        => 'LowerCase',
+//         'RepeatedPathSlashes'      => 'Preserve',
 //     ],
 // ]
 ~~~
 
-Version 1 requires exactly these three top-level keys and both supported policy keys, with valid scalar identifiers. Key order is irrelevant. Unknown, null or non-integer versions are rejected without legacy fallback. Restoration validates the completed state rather than applying conversions. For example, a serialized uppercase host paired with LowerCase is rejected.
+Version 2 requires exactly these three top-level keys and all three supported policy keys, with valid scalar identifiers. Version 1 remains readable with its exact original two policy keys and the fixed historical RepeatedPathSlashes::Preserve setting. Key order is irrelevant. Unknown, null or non-integer versions are rejected without legacy fallback. Restoration validates the completed state rather than applying conversions. For example, a serialized uppercase host paired with LowerCase, or a repeated raw path slash paired with Collapse, is rejected.
 
-The previous unversioned raw-only payload remains readable, with fixed historical defaults (ToAbsolutePreservingDots and Preserve), exact raw spelling and the historical tolerance of unrelated extra keys. Extra legacy fields cannot select policies. Acceptance still depends on the supported native PHP parser: a reference accepted on a newer patch may be rejected by an older patch. Serialized URI data is not redacted and may contain sensitive information.
+The previous unversioned raw-only payload remains readable, with fixed historical defaults (ToAbsolutePreservingDots, SchemeAndHostCase::Preserve and RepeatedPathSlashes::Preserve), exact raw spelling and the historical tolerance of unrelated extra keys. Extra legacy fields cannot select policies. Acceptance still depends on the supported native PHP parser: a reference accepted on a newer patch may be rejected by an older patch. Serialized URI data is not redacted and may contain sensitive information.
 
 See [ADR 0003](adr/0003-structural-representation-of-uri-values.md), [ADR 0004](adr/0004-path-structure-and-relative-references.md) and [ADR 0007](adr/0007-separate-uri-values-from-behavioral-policies.md) for the design rationale and remaining staged operation families.

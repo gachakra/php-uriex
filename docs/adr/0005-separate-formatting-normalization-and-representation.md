@@ -1,6 +1,6 @@
 # ADR 0005: Separate formatting, normalization and representation
 
-- Status: Proposed (separation and retirement of generic formatting adopted; API and implementation pending)
+- Status: Accepted (separation, retirement of generic formatting and slash representation contract); Proposed (normalization details)
 - Date: 2026-12-06
 - Related: [ADR 0001](0001-separate-uri-components-from-path-policies.md), [ADR 0002](0002-separate-component-selection-from-url-composition.md), [ADR 0003](0003-structural-representation-of-uri-values.md), [ADR 0004](0004-path-structure-and-relative-references.md)
 
@@ -134,3 +134,13 @@ $uri->value(); // 'https://example.com/Orders?Category=Books'
 ~~~
 
 The policy and its default are the design direction; the concrete API remains subject to the policy contracts in [ADR 0007](0007-separate-uri-values-from-behavioral-policies.md). Normalize() remains explicit and independent of a generic formatting mode. In particular, Preserve permits deliberate normalization; it does not require restoration of earlier spelling. Future persistent normalization, percent-triplet case, trailing-slash, empty-path and port policies are candidates only. Evaluate real needs and interactions before introducing them.
+
+## Follow-up decision: transient slash representation (2026-12-09)
+
+**Accepted.** This decision supersedes the earlier rejection-oriented slash proposal. Structural validity remains mandatory for parsing and completed URI construction. Representation instead applies only options applicable to the original completed structure. It does not construct a URI, persist formatting state, or require callers to preclassify references.
+
+The pure UriSlash enum contains AuthorityPrefix, Leading and Trailing. The value() method accepts UriSlash|array $with = [] and UriSlash|array $without = [], with list<UriSlash> array contracts. Duplicate cases within an argument are harmless; invalid lists and a case in both arguments are rejected independently of applicability. With ensures presence without reducing an existing slash run; without removes the entire applicable boundary run.
+
+The original scheme and host determine authority-prefix and path-boundary applicability. Removing a scheme-less authority prefix does not remove the authority itself. A hostless empty or root path remains intact. For host-bearing empty or slash-only paths, without Trailing removes the entire optional path; with Leading or Trailing can add a single slash to an empty path if Trailing removal is not requested. Leading removal never removes a host/path boundary. This explicit precedence resolves overlapping positions without treating a valid option as an error. Other path boundary options act independently. Raw percent triplets, interior slashes, and non-path components remain untouched.
+
+The default representation, component getters, equality, string casting and serialization are unchanged. A projected string is not guaranteed to parse as the same URI. See [the representation contract](../http-uri-representation.md) for examples.

@@ -32,11 +32,12 @@ final class HttpUriRawRepresentationTest extends TestCase {
         self::assertSame($value, $uri->value());
         self::assertSame($value, (string) $uri);
         self::assertSame([
-            'version'  => 1,
+            'version'  => 2,
             'raw'      => $value,
             'policies' => [
                 'WhenRelativePathWithHost' => 'ToAbsolutePreservingDots',
                 'SchemeAndHostCase'        => 'Preserve',
+                'RepeatedPathSlashes'      => 'Preserve',
             ],
         ], $uri->__serialize());
 
@@ -105,11 +106,12 @@ final class HttpUriRawRepresentationTest extends TestCase {
         self::assertSame($value, $uri->value());
         self::assertSame('00443', $uri->rawPort());
         self::assertSame([
-            'version'  => 1,
+            'version'  => 2,
             'raw'      => $value,
             'policies' => [
                 'WhenRelativePathWithHost' => 'ToAbsolutePreservingDots',
                 'SchemeAndHostCase'        => 'Preserve',
+                'RepeatedPathSlashes'      => 'Preserve',
             ],
         ], $uri->__serialize());
     }
