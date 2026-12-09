@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Notonza\PhpUriEx\Internal;
 
 use InvalidArgumentException;
+use Uri\Rfc3986\Uri;
 
 /**
  * Temporary raw component tuple; not a completed or independently validated URI.
@@ -22,6 +23,70 @@ final readonly class RawComponents {
         #[\SensitiveParameter] public ?string $query,
         #[\SensitiveParameter] public ?string $fragment,
     ) {}
+
+    public static function fromNative(
+        #[\SensitiveParameter] Uri     $uri,
+        #[\SensitiveParameter] ?string $rawPort,
+    ): self {
+        return new self(
+            $uri->getRawScheme(),
+            $uri->getRawUserInfo(),
+            $uri->getRawHost(),
+            $rawPort,
+            $uri->getRawPath(),
+            $uri->getRawQuery(),
+            $uri->getRawFragment(),
+        );
+    }
+
+    public function withHost(#[\SensitiveParameter] ?string $host): self {
+        return new self(
+            $this->scheme,
+            $this->userInfo,
+            $host,
+            $this->port,
+            $this->path,
+            $this->query,
+            $this->fragment,
+        );
+    }
+
+    public function withPath(#[\SensitiveParameter] string $path): self {
+        return new self(
+            $this->scheme,
+            $this->userInfo,
+            $this->host,
+            $this->port,
+            $path,
+            $this->query,
+            $this->fragment,
+        );
+    }
+
+    public function withSchemeAndHost(
+        #[\SensitiveParameter] ?string $scheme,
+        #[\SensitiveParameter] ?string $host,
+    ): self {
+        return new self(
+            $scheme,
+            $this->userInfo,
+            $host,
+            $this->port,
+            $this->path,
+            $this->query,
+            $this->fragment,
+        );
+    }
+
+    public function equals(#[\SensitiveParameter] self $other): bool {
+        return $this->scheme === $other->scheme
+            && $this->userInfo === $other->userInfo
+            && $this->host === $other->host
+            && $this->port === $other->port
+            && $this->path === $other->path
+            && $this->query === $other->query
+            && $this->fragment === $other->fragment;
+    }
 
     /**
      * Render raw components with delimiters determined by presence.
