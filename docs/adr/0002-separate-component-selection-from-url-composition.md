@@ -1,6 +1,6 @@
 # ADR 0002: Separate component selection from URL composition
 
-- Status: Proposed
+- Status: Accepted (initial closed composition contract)
 - Date: 2026-12-03
 - Related: [ADR 0001](0001-separate-uri-components-from-path-policies.md)
 
@@ -520,3 +520,32 @@ $uri->as(HttpUriComposition::Host_Port_Path)
 The string need not be a valid equivalent URI reference; it is not a new HttpUri. See [ADR 0005](0005-separate-formatting-normalization-and-representation.md). Format and composition are operations, not policies stored on the completed value. Comparison and difference use component scope independently of composition (ADR 0006).
 
 The exact composition vocabulary, error contract, selection signatures, and interface/trait implementation remain proposed. No PHP implementation changes are made by this record.
+
+## Follow-up decision: closed structural composition (2026-12-09)
+
+**Accepted for implementation.** Adopt the preceding follow-up's sixteen HttpUriComposition cases, case names and masks. Derive backing values from HttpUriComponent cases and masks rather than maintaining independent binary literals. These are initial named patterns, not all possible subsets. Retain the generic UriComposition interface with mask(): int and components(): array (list of its component enum type). Use a UriCompositionTrait with a scheme-specific component-case provider to expand a mask in component declaration order. Its integer backing, distinct positive single-bit components and absence of unknown bits must be enforced, not merely assumed from the BackedEnum PHPDoc bound. Invalid trait configuration is a programming error (LogicException). The generic interface is an inspection contract; it does not expand HttpUri's accepted composition vocabulary.
+
+~~~php
+public function as(HttpUriComposition $composition): self;
+~~~
+
+Composition preserves the receiver's effective policies, but does not apply conversions. Retain selected raw values and presence exactly; unselected optional components become null and an unselected path becomes the empty string. Selected absent values remain absent. Do not infer a scheme, host, default port, root path or other data merely because a pattern includes that component. For example, selecting Origin from a standalone relative path may yield the empty reference, not an invented origin. Full preserves the complete current value, including all settings.
+
+Validate the intended final tuple through the checked native parsing boundary established in ADR 0003. Require equality of each of the seven intended and reparsed raw components, including raw port spelling and presence, and enforce the retained case invariant without conversion. Reject structurally invalid or reinterpreted results with InvalidArgumentException. Do not use the policy-adjusted replacement path: composition is exact retention, not repair. In particular, selecting only the path '//Orders' from 'https://example.com//Orders' must fail rather than treating Orders as a host or inserting a dot segment. The same value remains available through selection.
+
+~~~php
+$uri = HttpUri::parse('HTTPS://user@example.com:00443/Orders/?page=2#top');
+
+$uri->as(HttpUriComposition::Origin_Path)->value();
+// 'HTTPS://example.com:00443/Orders/'
+
+$uri->as(HttpUriComposition::Host_Port_Path)->value();
+// '//example.com:00443/Orders/'
+
+$uri->as(HttpUriComposition::Path_Query)->value();
+// '/Orders/?page=2'
+~~~
+
+Do not expose arbitrary integer masks as composition inputs. The public enum/int mask contract belongs to selection and scoped equality (ADR 0001); valid selection is not proof of valid structural composition. Composition does not imply normalized HTTP origin semantics. Dedicated removals, generic replacement, builder, slash presentation, normalization, resolution and difference APIs remain staged.
+
+The initial vocabulary and checked composition contract are adopted. The implementation and review are tracked separately from this decision and from any release approval.
