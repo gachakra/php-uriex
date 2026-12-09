@@ -12,30 +12,29 @@ Immutable URI objects, component-level operations, and structured composition fo
 ---
 config:
   flowchart:
-    nodeSpacing: 12
-    rankSpacing: 14
-    padding: 8
-    diagramPadding: 4
+    nodeSpacing: 8
+    rankSpacing: 6
+    padding: 3
+    diagramPadding: 2
+    subGraphTitleMargin:
+      top: 0
+      bottom: 0
   themeVariables:
     fontSize: 14px
 ---
 flowchart TB
     subgraph One["One URI"]
         direction TB
-        URL["<span style='white-space:nowrap;font-family:monospace;font-size:20px;font-weight:600'><span style='color:#64748b'>https</span>://<span style='color:#be185d'>reader</span>@<span style='color:#0d9488'>example.com</span>:<span style='color:#0891b2'>8443</span><span style='color:#2563eb'>/products/</span>?<span style='color:#b7791f'>page=2</span>#<span style='color:#9333ea'>details</span></span>"]
-        subgraph Parts[" "]
-            direction TB
-            subgraph FirstRow[" "]
-                direction LR
-                S["Scheme<br/>https"] ~~~ U["UserInfo<br/>reader"] ~~~ H["Host<br/>example.com"] ~~~ P["Port<br/>8443"]
-            end
-            subgraph SecondRow[" "]
-                direction LR
-                A["Path<br/>/products/"] ~~~ Q["Query<br/>page=2"] ~~~ F["Fragment<br/>details"]
-            end
-            FirstRow ~~~ SecondRow
+        URL["<span style='white-space:nowrap;font-family:monospace;font-size:18px;font-weight:600'><span style='color:#64748b'>https</span>://<span style='color:#be185d'>reader</span>@<span style='color:#0d9488'>example.com</span>:<span style='color:#0891b2'>8443</span><span style='color:#2563eb'>/products/</span>?<span style='color:#b7791f'>page=2</span>#<span style='color:#9333ea'>details</span></span>"]
+        subgraph FirstRow[" "]
+            direction LR
+            S["Scheme<br/>https"] ~~~ U["UserInfo<br/>reader"] ~~~ H["Host<br/>example.com"] ~~~ P["Port<br/>8443"]
         end
-        URL ~~~ Parts
+        subgraph SecondRow[" "]
+            direction LR
+            A["Path<br/>/products/"] ~~~ Q["Query<br/>page=2"] ~~~ F["Fragment<br/>details"]
+        end
+        URL ~~~ FirstRow ~~~ SecondRow
     end
     subgraph Many["Multiple compositions"]
         direction LR
@@ -60,9 +59,9 @@ flowchart TB
     class A path
     class Q,C query
     class F fragment
-    style URL fill:transparent,stroke:transparent,font-size:20px,font-weight:600
-    style One font-size:14px
-    style Parts fill:transparent,stroke:transparent
+    style URL fill:transparent,stroke:transparent,font-size:18px,font-weight:600
+    style One font-size:14px,fill:transparent,stroke:#64748b
+    style Many fill:transparent,stroke:#64748b
     style FirstRow fill:transparent,stroke:transparent
     style SecondRow fill:transparent,stroke:transparent
     style O font-size:14px
