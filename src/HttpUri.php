@@ -346,6 +346,32 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
+     * Replace the raw scheme, or remove it with null.
+     * The receiver's policies apply; other raw components are retained subject to those policies.
+     *
+     * Example:
+     * HttpUri::parse('//example.com')->withScheme('https')->value(); // 'https://example.com'
+     *
+     * @throws InvalidArgumentException If the candidate or resulting URI is invalid.
+     */
+    public function withScheme(#[\SensitiveParameter] ?string $scheme): self {
+        return $this->replace(HttpUriComponent::Scheme, $scheme);
+    }
+
+    /**
+     * Replace raw userinfo, preserving the distinction between null and an empty string.
+     * The receiver's policies apply; other raw components are retained subject to those policies.
+     *
+     * Example:
+     * HttpUri::parse('//example.com')->withUserInfo('')->value(); // '//@example.com'
+     *
+     * @throws InvalidArgumentException If the candidate or resulting URI is invalid.
+     */
+    public function withUserInfo(#[\SensitiveParameter] ?string $userInfo): self {
+        return $this->replace(HttpUriComponent::UserInfo, $userInfo);
+    }
+
+    /**
      * Replace the raw host, or remove it with null, using the receiver's policies.
      * Other components are retained; incompatible final structures are rejected.
      *
@@ -356,7 +382,33 @@ final readonly class HttpUri implements Stringable {
      * @throws InvalidArgumentException If the candidate host or resulting URI is invalid.
      */
     public function withHost(#[\SensitiveParameter] ?string $host): self {
-        return self::fromComponents($this->rawComponents()->withHost($host), $this->effectivePolicies);
+        return $this->replace(HttpUriComponent::Host, $host);
+    }
+
+    /**
+     * Replace the explicit numeric port using its decimal spelling, or remove it with null.
+     * The receiver's policies apply; other raw components are retained subject to those policies.
+     *
+     * Example:
+     * HttpUri::parse('//example.com:00443')->withPort(443)->value(); // '//example.com:443'
+     *
+     * @throws InvalidArgumentException If the candidate or resulting URI is invalid.
+     */
+    public function withPort(#[\SensitiveParameter] ?int $port): self {
+        return $this->replace(HttpUriComponent::Port, $port === null ? null : (string) $port);
+    }
+
+    /**
+     * Replace the raw port spelling, including an empty string or leading zeros; null removes it.
+     * The receiver's policies apply; other raw components are retained subject to those policies.
+     *
+     * Example:
+     * HttpUri::parse('//example.com')->withRawPort('00443')->value(); // '//example.com:00443'
+     *
+     * @throws InvalidArgumentException If the candidate or resulting URI is invalid.
+     */
+    public function withRawPort(#[\SensitiveParameter] ?string $port): self {
+        return $this->replace(HttpUriComponent::Port, $port);
     }
 
     /**
@@ -370,7 +422,120 @@ final readonly class HttpUri implements Stringable {
      * @throws InvalidArgumentException If the candidate path or resulting URI is invalid.
      */
     public function withPath(#[\SensitiveParameter] string $path): self {
-        return self::fromComponents($this->rawComponents()->withPath($path), $this->effectivePolicies);
+        return $this->replace(HttpUriComponent::Path, $path);
+    }
+
+    /**
+     * Replace the raw query; null removes it and an empty string retains the delimiter.
+     * The receiver's policies apply; other raw components are retained subject to those policies.
+     *
+     * Example:
+     * HttpUri::parse('/orders')->withQuery('')->value(); // '/orders?'
+     *
+     * @throws InvalidArgumentException If the candidate or resulting URI is invalid.
+     */
+    public function withQuery(#[\SensitiveParameter] ?string $query): self {
+        return $this->replace(HttpUriComponent::Query, $query);
+    }
+
+    /**
+     * Replace the raw fragment; null removes it and an empty string retains the delimiter.
+     * The receiver's policies apply; other raw components are retained subject to those policies.
+     *
+     * Example:
+     * HttpUri::parse('/orders')->withFragment('')->value(); // '/orders#'
+     *
+     * @throws InvalidArgumentException If the candidate or resulting URI is invalid.
+     */
+    public function withFragment(#[\SensitiveParameter] ?string $fragment): self {
+        return $this->replace(HttpUriComponent::Fragment, $fragment);
+    }
+
+    /**
+     * Replace one raw component. Null removes an optional component; Path requires a string.
+     * The candidate is validated before any applicable policy conversion.
+     *
+     * Example:
+     * HttpUri::parse('/orders?old')->replace(HttpUriComponent::Query, '')->value(); // '/orders?'
+     *
+     * @throws InvalidArgumentException If the candidate or resulting URI is invalid.
+     */
+    public function replace(
+        HttpUriComponent $component,
+        #[\SensitiveParameter] ?string $value,
+    ): self {
+        if ($component === HttpUriComponent::Path && $value === null) {
+            throw new InvalidArgumentException('URI path requires a string.');
+        }
+
+        $raw = $this->rawComponents()->withComponents([lcfirst($component->name) => $value]);
+
+        return self::fromComponents($raw, $this->effectivePolicies);
+    }
+
+    /**
+     * Copy the donor's selected raw components atomically, including absence and empty values.
+     * Unselected components are retained; the receiver's policies apply, not the donor's.
+     * No arguments select nothing. Invalid masks or incompatible final structures are rejected.
+     *
+     * Example:
+     * HttpUri::parse('http://example.com:8080/orders?')->replaceFrom(
+     *     HttpUri::parse('https://preview.example.com'), HttpUriComponent::ORIGIN,
+     * )->value(); // 'https://preview.example.com/orders?'
+     *
+     * @throws InvalidArgumentException If a mask or resulting URI is invalid.
+     */
+    public function replaceFrom(
+        #[\SensitiveParameter] self $donor,
+        HttpUriComponent|int ...$components,
+    ): self {
+        $mask = self::componentMask(...$components);
+        $raw  = $this->rawComponents()->withComponents($donor->rawComponents()->select($mask));
+
+        return self::fromComponents($raw, $this->effectivePolicies);
+    }
+
+    /**
+     * Copy all donor components except the selected cases and masks, atomically.
+     * No arguments copy all raw components; the receiver's policies still apply.
+     *
+     * Example:
+     * HttpUri::parse('//example.com:8080/a')->replaceFromExcept(
+     *     HttpUri::parse('//preview.example.com/b'), HttpUriComponent::Port,
+     * )->value(); // '//preview.example.com:8080/b'
+     *
+     * @throws InvalidArgumentException If a mask or resulting URI is invalid.
+     */
+    public function replaceFromExcept(
+        #[\SensitiveParameter] self $donor,
+        HttpUriComponent|int ...$components,
+    ): self {
+        return $this->replaceFrom($donor, HttpUriComponent::ALL & ~self::componentMask(...$components));
+    }
+
+    /**
+     * Invoke a callable once with the current raw component and replace it with the result.
+     * Absent optional components are passed as null; Path is always a string.
+     * Port is passed as its raw spelling. Results must be strings or null for optional components.
+     * Exceptions from the callback propagate; callback-owned frames and diagnostics are not redacted by this library.
+     *
+     * Example:
+     * HttpUri::parse('/ORDERS')->transform(HttpUriComponent::Path, strtolower(...))->value(); // '/orders'
+     *
+     * @param callable $transformer Receives a string for Path and present components, otherwise null.
+     * @throws InvalidArgumentException If the result or resulting URI is invalid.
+     */
+    public function transform(
+        HttpUriComponent $component,
+        #[\SensitiveParameter] callable $transformer,
+    ): self {
+        $value = $transformer($this->component($component));
+
+        if ($value !== null && !is_string($value)) {
+            throw new InvalidArgumentException('URI transformation must return a string or null.');
+        }
+
+        return $this->replace($component, $value);
     }
 
     /**
