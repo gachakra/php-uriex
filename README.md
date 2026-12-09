@@ -8,14 +8,14 @@ UriEx stands for **URI Extension**, enabling flexible, explicit, and expressive 
 
 Immutable URI objects, component-level operations, and structured composition for PHP >= 8.5.
 
-<br><br>
+<br>
 
 ```mermaid
 ---
 config:
   flowchart:
-    nodeSpacing: 4
-    rankSpacing: 2
+    nodeSpacing: 2
+    rankSpacing: 1
     padding: 2
     diagramPadding: 0
     subGraphTitleMargin:
@@ -28,14 +28,11 @@ flowchart TB
     subgraph One["<span style='font-size:20px;font-weight:600'>One URI</span>"]
         direction TB
         URL["<span style='white-space:nowrap;font-family:monospace;font-size:26px;font-weight:600'><span style='color:#64748b'>https</span>://<span style='color:#be185d'>reader</span>@<span style='color:#0d9488'>example.com</span>:<span style='color:#0891b2'>8443</span><span style='color:#2563eb'>/products/</span>?<span style='color:#b7791f'>page=2</span>#<span style='color:#9333ea'>details</span></span>"]
-        S["Scheme<br/>https"]
-        U["UserInfo<br/>reader"]
-        H["Host<br/>example.com"]
-        P["Port<br/>8443"]
-        A["Path<br/>/products/"]
-        Q["Query<br/>page=2"]
-        F["Fragment<br/>details"]
-        URL ~~~ S & U & H & P & A & Q & F
+        subgraph Parts[" "]
+            direction LR
+            S["Scheme<br/>https"] ~~~ U["UserInfo<br/>reader"] ~~~ H["Host<br/>example.com"] ~~~ P["Port<br/>8443"] ~~~ A["Path<br/>/products/"] ~~~ Q["Query<br/>page=2"] ~~~ F["Fragment<br/>details"]
+        end
+        URL ~~~ Parts
     end
     subgraph Many["<span style='font-size:20px;font-weight:600'>Multiple compositions</span>"]
         direction LR
@@ -46,13 +43,13 @@ flowchart TB
     end
     One --> Many
 
-    classDef scheme fill:#64748b18,stroke:#64748b,font-size:16px,stroke-width:1px
-    classDef userinfo fill:#be185d18,stroke:#be185d,font-size:16px,stroke-width:1px
-    classDef host fill:#0d948818,stroke:#0d9488,font-size:16px,stroke-width:1px
-    classDef port fill:#0891b218,stroke:#0891b2,font-size:16px,stroke-width:1px
-    classDef path fill:#2563eb18,stroke:#2563eb,font-size:16px,stroke-width:1px
-    classDef query fill:#b7791f18,stroke:#b7791f,font-size:16px,stroke-width:1px
-    classDef fragment fill:#9333ea18,stroke:#9333ea,font-size:16px,stroke-width:1px
+    classDef scheme fill:#64748b18,stroke:#64748b,font-size:18px,stroke-width:1.2px
+    classDef userinfo fill:#be185d18,stroke:#be185d,font-size:18px,stroke-width:1.2px
+    classDef host fill:#0d948818,stroke:#0d9488,font-size:18px,stroke-width:1.2px
+    classDef port fill:#0891b218,stroke:#0891b2,font-size:18px,stroke-width:1.2px
+    classDef path fill:#2563eb18,stroke:#2563eb,font-size:18px,stroke-width:1.2px
+    classDef query fill:#b7791f18,stroke:#b7791f,font-size:18px,stroke-width:1.2px
+    classDef fragment fill:#9333ea18,stroke:#9333ea,font-size:18px,stroke-width:1.2px
     class S scheme
     class U userinfo
     class H,O,B host
@@ -63,9 +60,10 @@ flowchart TB
     style URL fill:transparent,stroke:transparent,font-size:26px,font-weight:600
     style One font-size:20px,font-weight:600,fill:transparent,stroke:#64748b
     style Many font-size:20px,font-weight:600,fill:transparent,stroke:#64748b
-    style O font-size:16px
-    style B font-size:16px
-    style C font-size:16px
+    style Parts fill:transparent,stroke:transparent
+    style O font-size:17px
+    style B font-size:17px
+    style C font-size:17px
 ```
 
 ```php
