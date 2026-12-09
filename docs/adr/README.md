@@ -8,7 +8,7 @@ Records describe architectural decisions and their rationale. Accepted decisions
 | [0002](0002-separate-component-selection-from-url-composition.md) | Separate component selection from URL composition | Accepted (initial closed composition contract) |
 | [0003](0003-structural-representation-of-uri-values.md) | Structural representation of URI values | Accepted (native-backed representation and construction direction; implementation pending) |
 | [0004](0004-path-structure-and-relative-references.md) | Path structure and relative references | Accepted (relative-path policy direction); Proposed (details) |
-| [0005](0005-separate-formatting-normalization-and-representation.md) | Separate formatting, normalization and representation | Proposed (separation and retirement of generic formatting adopted) |
+| [0005](0005-separate-formatting-normalization-and-representation.md) | Separate formatting, normalization and representation | Accepted (separation, retirement of generic formatting and slash representation); Proposed (normalization details) |
 | [0006](0006-compose-uri-component-value-objects-and-operation-families.md) | Compose URI component value objects and operation families | Proposed |
 | [0007](0007-separate-uri-values-from-behavioral-policies.md) | Separate URI values from behavioral policies | Accepted (initial v1 policy API, storage, lifecycle and serialization direction; implementation pending) |
 | [0008](0008-distinguish-raw-decoded-encoded-and-normalized-representations.md) | Distinguish raw, decoded, encoded and normalized representations | Proposed |

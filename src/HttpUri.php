@@ -90,14 +90,24 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
-     * Render the current raw URI components without normalization.
+     * Render the current raw components, applying only structurally applicable slash options.
+     * Without options, return the exact current reference. The receiver is unchanged.
+     * The result is a string projection, not necessarily a valid or equivalent HTTP URI.
      *
      * Example:
-     * HttpUri::parse('HTTPS://Example.COM:00443/orders?')->value();
-     * // 'HTTPS://Example.COM:00443/orders?'
+     * HttpUri::parse('//example.com/orders///?')->value(
+     *     without: [UriSlash::AuthorityPrefix, UriSlash::Trailing],
+     * ); // 'example.com/orders?'
+     *
+     * @param UriSlash|list<UriSlash> $with
+     * @param UriSlash|list<UriSlash> $without
+     * @throws InvalidArgumentException If an option list is invalid or a case occurs in both arguments.
      */
-    public function value(): string {
-        return $this->rawComponents()->render();
+    public function value(
+        #[\SensitiveParameter] UriSlash|array $with    = [],
+        #[\SensitiveParameter] UriSlash|array $without = [],
+    ): string {
+        return $this->rawComponents()->represent($with, $without);
     }
 
     /**

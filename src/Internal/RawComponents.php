@@ -6,6 +6,7 @@ namespace Notonza\PhpUriEx\Internal;
 
 use InvalidArgumentException;
 use Notonza\PhpUriEx\HttpUriComponent;
+use Notonza\PhpUriEx\UriSlash;
 use Uri\Rfc3986\Uri;
 
 /**
@@ -144,10 +145,91 @@ final readonly class RawComponents {
      * Rendering alone does not validate syntax or preserve intended roles on reparse.
      */
     public function render(): string {
+        return $this->renderReference($this->path, true);
+    }
+
+    /**
+     * Render a completed tuple without changing its components.
+     *
+     * @param UriSlash|list<UriSlash> $with
+     * @param UriSlash|list<UriSlash> $without
+     */
+    public function represent(
+        #[\SensitiveParameter] UriSlash|array $with,
+        #[\SensitiveParameter] UriSlash|array $without,
+    ): string {
+        $with    = self::slashOptions($with);
+        $without = self::slashOptions($without);
+
+        foreach ($with as $option) {
+            if (in_array($option, $without, true)) {
+                throw new InvalidArgumentException('Conflicting URI slash options.');
+            }
+        }
+
+        $authority = $this->host !== null;
+        $prefix    = $this->scheme !== null || !in_array(UriSlash::AuthorityPrefix, $without, true);
+        $path      = $this->path;
+
+        // All applicability decisions use the original tuple, not intermediate text.
+        // A hostless empty reference or root is not an optional path delimiter.
+        if ($authority && trim($path, '/') === '') {
+            // For an empty or slash-only authority path, trailing removal governs
+            // the optional path as a whole; leading removal cannot remove the boundary.
+            if (in_array(UriSlash::Trailing, $without, true)) {
+                $path = '';
+            } elseif ($path === '' && (in_array(UriSlash::Leading, $with, true) || in_array(UriSlash::Trailing, $with, true))) {
+                $path = '/';
+            }
+        } elseif ($path !== '' && $path !== '/') {
+            if (!$authority) {
+                if (in_array(UriSlash::Leading, $without, true)) {
+                    $path = ltrim($path, '/');
+                } elseif (in_array(UriSlash::Leading, $with, true) && !str_starts_with($path, '/')) {
+                    $path = '/' . $path;
+                }
+            }
+
+            if (in_array(UriSlash::Trailing, $without, true)) {
+                $path = rtrim($path, '/');
+            } elseif (in_array(UriSlash::Trailing, $with, true) && !str_ends_with($path, '/')) {
+                $path .= '/';
+            }
+        }
+
+        return $this->renderReference($path, $prefix);
+    }
+
+    /**
+     * @param UriSlash|list<UriSlash> $options
+     * @return list<UriSlash>
+     */
+    private static function slashOptions(#[\SensitiveParameter] UriSlash|array $options): array {
+        if ($options instanceof UriSlash) {
+            return [$options];
+        }
+
+        if (!array_is_list($options)) {
+            throw new InvalidArgumentException('URI slash options must be a list.');
+        }
+
+        foreach ($options as $option) {
+            if (!$option instanceof UriSlash) {
+                throw new InvalidArgumentException('Invalid URI slash option.');
+            }
+        }
+
+        return $options;
+    }
+
+    private function renderReference(
+        #[\SensitiveParameter] string $path,
+        bool   $authorityPrefix,
+    ): string {
         $value = $this->scheme === null ? '' : $this->scheme . ':';
 
         if ($this->host !== null) {
-            $value .= '//';
+            $value .= $authorityPrefix ? '//' : '';
 
             if ($this->userInfo !== null) {
                 $value .= $this->userInfo . '@';
@@ -162,7 +244,7 @@ final readonly class RawComponents {
             throw new InvalidArgumentException('URI authority components require a host.');
         }
 
-        $value .= $this->path;
+        $value .= $path;
 
         if ($this->query !== null) {
             $value .= '?' . $this->query;
