@@ -12,7 +12,7 @@ The factory rejects malformed references, non-HTTP(S) schemes and empty hosts in
 
 ## Equality and serialization
 
-See [component selection and scoped comparison](http-uri-components.md) and [behavioral policies](http-uri-policies.md) for exact equality and serialization contracts. The current writer uses schema version 2; version 1 and legacy raw-only payloads remain readable under their fixed historical policies. Restoration validates rather than repairs a completed value. The package version is independent of the serialization schema. Native acceptance can differ between PHP patch versions.
+See [component selection and scoped comparison](http-uri-components.md) and [behavioral policies](http-uri-policies.md) for exact equality and serialization contracts. The current writer uses schema version 2. Version 1 retains its serialized policies and supplies the historical `RepeatedPathSlashes::Preserve` setting. Legacy raw-only payloads use fixed historical defaults. Restoration validates rather than repairs a completed value. The package version is independent of the serialization schema. Native acceptance can differ between PHP patch versions.
 
 ## Userinfo and sensitive data
 
