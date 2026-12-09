@@ -52,6 +52,12 @@ jobs:
       - name: Run tests
         run: vendor/bin/phpunit
 
+      - name: Run executable examples
+        run: |
+          for example in examples/HttpUri/*.php; do
+            php -d zend.assertions=1 -d assert.exception=1 "$example"
+          done
+
       - name: Run tests on the minimum supported PHP patch
         run: |
           docker run --rm --pull=always --network none --read-only --tmpfs /tmp \

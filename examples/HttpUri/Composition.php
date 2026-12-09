@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\HttpUriComponent;
+use Notonza\PhpUriEx\HttpUriComposition;
+use Notonza\PhpUriEx\UriSlash;
+
+require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
+
+$uri = HttpUri::parse('https://catalog.example.com:8443/books/?lang=en#reviews');
+
+$requestReference = $uri->as(HttpUriComposition::Path_Query);
+$endpoint = $uri->as(HttpUriComposition::Origin);
+$label = $uri->as(HttpUriComposition::Host_Port_Path)->value(
+    without: UriSlash::AuthorityPrefix,
+);
+
+assert($requestReference->value() === '/books/?lang=en');
+assert($endpoint->value() === 'https://catalog.example.com:8443');
+assert($label === 'catalog.example.com:8443/books/');
+assert($uri->value(without: UriSlash::Trailing) === 'https://catalog.example.com:8443/books?lang=en#reviews');
+
+// Compare the URI structure relevant to a particular view, not resource identity.
+$another = $uri->withFragment('details')->withQuery('lang=ja');
+assert($uri->equalsOnly($another, HttpUriComponent::Path));
+assert($uri->equalsExcept($another, HttpUriComponent::Query, HttpUriComponent::Fragment));
+assert(!$uri->equals($another));
