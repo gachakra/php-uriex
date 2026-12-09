@@ -350,9 +350,9 @@ Follow the [Docker setup above](#local-development-from-a-git-checkout), then ru
 
 See [local development](https://github.com/gachakra/php-uriex/blob/main/docs/development/setup.md) for configuration, dependency synchronization and troubleshooting.
 
-## About Notonza
+## About Notonza & Co.
 
-PHP UriEx is an open-source project by [Notonza](https://notonza.dev).
+PHP UriEx is an open-source project by [Notonza & Co.](https://notonza.dev).
 
 ## License
 
