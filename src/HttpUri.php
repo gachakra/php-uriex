@@ -46,6 +46,23 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
+     * Start a mutable builder with empty raw components and the supplied policy overrides.
+     * URI validation and policy conversions are deferred until build().
+     *
+     * Example:
+     * HttpUri::builder()->scheme('https')->host('example.com')->path('orders')->build()->value();
+     * // 'https://example.com/orders'
+     *
+     * @throws InvalidArgumentException If a policy type is unsupported or duplicated.
+     */
+    public static function builder(#[\SensitiveParameter] HttpUriPolicy ...$policies): HttpUriBuilder {
+        return new HttpUriBuilder(
+            new RawComponents(null, null, null, null, '', null, null),
+            (new HttpUriPolicies())->with($policies),
+        );
+    }
+
+    /**
      * Validate the exact supplied reference, before any policy can alter its spelling.
      *
      * @return array{Uri, RawComponents}
@@ -329,6 +346,18 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
+     * Start an independent mutable builder from the current raw components and effective policies.
+     * No representation conversion or policy application occurs when creating the builder.
+     *
+     * Example:
+     * HttpUri::parse('https://example.com:00443/orders?')->toBuilder()
+     *     ->host('preview.example.com')->build()->value(); // 'https://preview.example.com:00443/orders?'
+     */
+    public function toBuilder(): HttpUriBuilder {
+        return new HttpUriBuilder($this->rawComponents(), $this->effectivePolicies);
+    }
+
+    /**
      * Replace only the supplied policy types; apply maintained invariants immediately.
      * The receiver and its current spelling are not changed.
      *
@@ -564,10 +593,15 @@ final readonly class HttpUri implements Stringable {
         return RawComponents::fromNative($this->uri, $this->rawPort);
     }
 
-    // Validate lexical roles before a conversion can erase malformed data.
-    // The temporary rooted candidate makes the sole supported host/path
-    // conflict representable for validation without a completed HttpUri.
-    private static function fromComponents(
+    /**
+     * Shared checked construction boundary for replacement and the builder.
+     * Validate lexical roles before a conversion can erase malformed data.
+     * The temporary rooted candidate makes the sole supported host/path
+     * conflict representable for validation without a completed HttpUri.
+     *
+     * @internal
+     */
+    public static function fromComponents(
         #[\SensitiveParameter]
         RawComponents   $raw,
         HttpUriPolicies $policies,
