@@ -1,6 +1,6 @@
 # ADR 0012: Resolve references before maintained URI policies
 
-- Status: Proposed (initial implementation for review)
+- Status: Accepted
 - Date: 2026-12-10
 - Related: ADR 0003, ADR 0004, ADR 0005, ADR 0007, ADR 0010
 
@@ -8,7 +8,7 @@
 
 Reference resolution interprets an existing reference using an absolute base. It is not the conditional rooting operation used by component replacement. The native RFC 3986 implementation already supplies the resolution algorithm, with prior raw-fidelity observations recorded in ADR 0003.
 
-## Proposed contract
+## Decision
 
 Provide resolve(HttpUri $reference) on the base and resolveAgainst(HttpUri $base) on the reference. Both require an absolute HTTP(S) base and use the native algorithm with the current raw reference. The receiver's effective policies survive; the other operand's settings are not transferred. Both operands are already completed values, and any previously discarded information cannot be recovered.
 

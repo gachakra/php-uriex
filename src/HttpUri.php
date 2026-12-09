@@ -593,6 +593,74 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
+     * Explicitly normalize the current URI using RFC 3986 and HTTP-specific rules.
+     * Preserve rootless dot segments, empty query/fragment presence and retained policies.
+     * This operation is not reference resolution or an HTTP request suitability check.
+     *
+     * Example:
+     * HttpUri::parse('HTTPS://Example.COM:00443/a/../%7euser')->normalize()->value();
+     * // 'https://example.com/~user'
+     *
+     * @throws InvalidArgumentException If the normalized tuple cannot retain valid HTTP URI roles.
+     */
+    public function normalize(): self {
+        $scheme = $this->uri->getScheme();
+        $host   = $this->host();
+        $port   = $this->port();
+        $path   = self::normalizePercentEncoding($this->path());
+
+        if ($host !== null) {
+            // Normalize spelling without changing the representation of an IP literal.
+            $host = self::lowerHost(self::normalizePercentEncoding($host));
+        }
+
+        if (str_starts_with($path, '/')) {
+            $path = self::removeDotSegments($path);
+        } elseif ($path === '' && $scheme !== null) {
+            // Ordinary HTTP URI normalization, not an OPTIONS request-target operation.
+            $path = '/';
+        }
+
+        $defaultPort = match ($scheme) {
+            'http'  => 80,
+            'https' => 443,
+            default => null,
+        };
+
+        $intended = new RawComponents(
+            $scheme,
+            $this->uri->getUserInfo(),
+            $host,
+            $port === null || $port === $defaultPort ? null : (string) $port,
+            $path,
+            $this->uri->getQuery(),
+            $this->uri->getFragment(),
+        );
+
+        // Check exact normalized roles before applying maintained policies.
+        // Never use conditional rooting to repair a normalization result.
+        $validated = self::validateComponents($intended);
+
+        return self::finish($validated, $intended, $intended, $this->effectivePolicies);
+    }
+
+    // Selective percent normalization for fields whose raw structure matters.
+    // Decode only ASCII unreserved bytes; all other triplets remain encoded.
+    private static function normalizePercentEncoding(#[\SensitiveParameter] string $value): string {
+        return preg_replace_callback(
+            '~%[0-9A-Fa-f]{2}~',
+            static function (#[\SensitiveParameter] array $match): string {
+                $character = chr(hexdec(substr($match[0], 1)));
+
+                return preg_match('~^[A-Za-z0-9._\x7e-]$~D', $character) === 1
+                    ? $character
+                    : strtoupper($match[0]);
+            },
+            $value,
+        ) ?? throw new InvalidArgumentException('Unable to normalize URI percent encoding.');
+    }
+
+    /**
      * Resolve a reference against this absolute HTTP(S) URI using RFC 3986.
      * The receiver's policies govern the result, after native reference resolution.
      *
