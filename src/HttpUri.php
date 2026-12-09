@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Notonza\PhpUriEx;
 
 use InvalidArgumentException;
+use Notonza\PhpUriEx\Internal\HttpUriPolicies;
 use Notonza\PhpUriEx\Internal\RawComponents;
 use Stringable;
 use Uri\Rfc3986\Uri;
@@ -13,23 +14,43 @@ final readonly class HttpUri implements Stringable {
 
     private function __construct(
         #[\SensitiveParameter]
-        private Uri     $uri,
+        private Uri             $uri,
         #[\SensitiveParameter]
-        private ?string $rawPort,
+        private ?string         $rawPort,
+        private HttpUriPolicies $effectivePolicies,
     ) {}
 
     /**
      * Parse an HTTP(S) URL or a relative URI reference for use in an HTTP context.
+     * The supplied policies replace their defaults; the scheme/host invariant applies immediately.
      * URI arguments are redacted in this library's exception trace frames, not in caller-owned frames.
      *
      * Example:
      * HttpUri::parse('https://example.com/orders'); // HttpUri
      * HttpUri::parse('/orders'); // HttpUri
+     * HttpUri::parse('HTTPS://Example.COM', SchemeAndHostCase::LowerCase)->value();
+     * // 'https://example.com'
      * HttpUri::parse('ftp://example.com'); // throws InvalidArgumentException
      *
      * @throws InvalidArgumentException If the reference is malformed or unsupported.
      */
-    public static function parse(#[\SensitiveParameter] string $value): self {
+    public static function parse(
+        #[\SensitiveParameter] string          $value,
+        #[\SensitiveParameter] HttpUriPolicy ...$policies,
+    ): self {
+        $effective = (new HttpUriPolicies())->with($policies);
+
+        [$uri, $raw] = self::parseReference($value);
+
+        return self::finish($uri, $raw, $raw, $effective);
+    }
+
+    /**
+     * Validate the exact supplied reference, before any policy can alter its spelling.
+     *
+     * @return array{Uri, RawComponents}
+     */
+    private static function parseReference(#[\SensitiveParameter] string $value): array {
         // PHP 8.5.0 throws ValueError for a raw NUL byte before native parsing (GH-20366).
         // Reject it here so neither the native trace nor the original input escapes.
         if (str_contains($value, "\0")) {
@@ -59,13 +80,13 @@ final readonly class HttpUri implements Stringable {
             throw new InvalidArgumentException('URI port representation mismatch.');
         }
 
-        $result = new self($uri, $rawPort);
+        $raw = RawComponents::fromNative($uri, $rawPort);
 
-        if ($result->value() !== $value) {
+        if ($raw->render() !== $value) {
             throw new InvalidArgumentException('URI component representation mismatch.');
         }
 
-        return $result;
+        return [$uri, $raw];
     }
 
     /**
@@ -197,16 +218,187 @@ final readonly class HttpUri implements Stringable {
         return $this->uri->getRawFragment();
     }
 
+    /**
+     * Return a snapshot of the effective policies, including defaults, keyed by concrete enum type.
+     *
+     * Example:
+     * HttpUri::parse('/orders')->policies()[SchemeAndHostCase::class]; // SchemeAndHostCase::Preserve
+     *
+     * @return array<class-string<HttpUriPolicy>, HttpUriPolicy>
+     */
+    public function policies(): array {
+        return $this->effectivePolicies->all();
+    }
+
+    /**
+     * Return the effective setting of a supported concrete policy type.
+     *
+     * Example:
+     * HttpUri::parse('/orders')->policy(WhenRelativePathWithHost::class);
+     * // WhenRelativePathWithHost::ToAbsolutePreservingDots
+     *
+     * @template T of HttpUriPolicy
+     * @param class-string<T> $type
+     * @return T
+     * @throws InvalidArgumentException If the policy type is unsupported.
+     */
+    public function policy(#[\SensitiveParameter] string $type): HttpUriPolicy {
+        return $this->effectivePolicies->get($type);
+    }
+
+    /**
+     * Replace only the supplied policy types; apply maintained invariants immediately.
+     * The receiver and its current spelling are not changed.
+     *
+     * Example:
+     * HttpUri::parse('HTTPS://Example.COM')->withPolicies(SchemeAndHostCase::LowerCase)->value();
+     * // 'https://example.com'
+     *
+     * @throws InvalidArgumentException If a type is unsupported, duplicated, or its invariant cannot be met.
+     */
+    public function withPolicies(#[\SensitiveParameter] HttpUriPolicy ...$policies): self {
+        $effective = $this->effectivePolicies->with($policies);
+        $raw       = $this->rawComponents();
+
+        return self::finish($this->uri, $raw, $raw, $effective);
+    }
+
+    /**
+     * Replace the raw host, or remove it with null, using the receiver's policies.
+     * Other components are retained; incompatible final structures are rejected.
+     *
+     * Example:
+     * HttpUri::parse('../Orders')->withHost('example.com')->value();
+     * // '//example.com/../Orders'
+     *
+     * @throws InvalidArgumentException If the candidate host or resulting URI is invalid.
+     */
+    public function withHost(#[\SensitiveParameter] ?string $host): self {
+        return self::fromComponents($this->rawComponents()->withHost($host), $this->effectivePolicies);
+    }
+
+    /**
+     * Replace the raw path using the receiver's policies.
+     * Empty and already rooted paths do not trigger relative-path conversion.
+     *
+     * Example:
+     * HttpUri::parse('//example.com', WhenRelativePathWithHost::ToAbsoluteRemovingDots)
+     *     ->withPath('../Orders')->value(); // '//example.com/Orders'
+     *
+     * @throws InvalidArgumentException If the candidate path or resulting URI is invalid.
+     */
+    public function withPath(#[\SensitiveParameter] string $path): self {
+        return self::fromComponents($this->rawComponents()->withPath($path), $this->effectivePolicies);
+    }
+
     private function rawComponents(): RawComponents {
-        return new RawComponents(
-            $this->scheme(),
-            $this->userInfo(),
-            $this->host(),
-            $this->rawPort(),
-            $this->path(),
-            $this->query(),
-            $this->fragment(),
+        return RawComponents::fromNative($this->uri, $this->rawPort);
+    }
+
+    // Validate lexical roles before a conversion can erase malformed data.
+    // The temporary rooted candidate makes the sole supported host/path
+    // conflict representable for validation without a completed HttpUri.
+    private static function fromComponents(
+        #[\SensitiveParameter]
+        RawComponents   $raw,
+        HttpUriPolicies $policies,
+    ): self {
+        $needsRoot = $raw->host !== null && $raw->host !== ''
+            && $raw->path !== '' && !str_starts_with($raw->path, '/');
+
+        $candidate = $needsRoot ? $raw->withPath('/' . $raw->path) : $raw;
+        $uri       = self::validateComponents($candidate);
+
+        $intended = $candidate;
+
+        if ($needsRoot) {
+            $intended = match ($policies->whenRelativePathWithHost) {
+                WhenRelativePathWithHost::Throw                    => throw new InvalidArgumentException('A host requires an empty or rooted URI path.'),
+                WhenRelativePathWithHost::ToAbsolutePreservingDots => $candidate,
+                WhenRelativePathWithHost::ToAbsoluteRemovingDots   => $candidate->withPath(self::removeDotSegments($candidate->path)),
+            };
+        }
+
+        return self::finish($uri, $candidate, $intended, $policies);
+    }
+
+    // The validated tuple belongs to the supplied native object. Revalidate
+    // if any authorized conversion changes the intended final components.
+    private static function finish(
+        #[\SensitiveParameter]
+        Uri             $uri,
+        #[\SensitiveParameter]
+        RawComponents   $validated,
+        #[\SensitiveParameter]
+        RawComponents   $intended,
+        HttpUriPolicies $policies,
+    ): self {
+        $final = self::applyCase($intended, $policies->schemeAndHostCase);
+
+        if (!$validated->equals($final)) {
+            $uri = self::validateComponents($final);
+        }
+
+        return new self($uri, $final->port, $policies);
+    }
+
+    private static function validateComponents(#[\SensitiveParameter] RawComponents $intended): Uri {
+        [$uri, $actual] = self::parseReference($intended->render());
+
+        if (!$intended->equals($actual)) {
+            throw new InvalidArgumentException('URI component roles or values do not match the intended components.');
+        }
+
+        return $uri;
+    }
+
+    private static function applyCase(
+        #[\SensitiveParameter]
+        RawComponents     $raw,
+        SchemeAndHostCase $policy,
+    ): RawComponents {
+        if ($policy === SchemeAndHostCase::Preserve) {
+            return $raw;
+        }
+
+        return $raw->withSchemeAndHost(
+            $raw->scheme === null ? null : strtolower($raw->scheme),
+            $raw->host === null ? null : self::lowerHost($raw->host),
         );
+    }
+
+    private static function lowerHost(#[\SensitiveParameter] string $host): string {
+        // Percent triplets retain their exact spelling; only literal ASCII letters change.
+        return preg_replace_callback(
+            '~%[0-9A-Fa-f]{2}|[A-Z]+~',
+            static fn(#[\SensitiveParameter] array $match): string =>
+                $match[0][0] === '%' ? $match[0] : strtolower($match[0]),
+            $host,
+        ) ?? throw new InvalidArgumentException('Unable to apply URI host case policy.');
+    }
+
+    // RFC 3986 literal dot removal for a rooted path, preserving empty segments.
+    // The caller has already validated the complete raw candidate.
+    private static function removeDotSegments(#[\SensitiveParameter] string $path): string {
+        $segments = explode('/', substr($path, 1));
+        $last     = count($segments) - 1;
+        $output   = [];
+
+        foreach ($segments as $index => $segment) {
+            if ($segment === '.' || $segment === '..') {
+                if ($segment === '..') {
+                    array_pop($output);
+                }
+
+                if ($index === $last) {
+                    $output[] = '';
+                }
+            } else {
+                $output[] = $segment;
+            }
+        }
+
+        return '/' . implode('/', $output);
     }
 
     // Extract only from a reference already accepted by the native parser.
@@ -254,6 +446,26 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
+     * Compare exact current raw component values and presence, independent of policies.
+     *
+     * Example:
+     * HttpUri::parse('/orders')->equals(HttpUri::parse('/orders', WhenRelativePathWithHost::Throw)); // true
+     */
+    public function equals(#[\SensitiveParameter] self $other): bool {
+        return $this->rawComponents()->equals($other->rawComponents());
+    }
+
+    /**
+     * Compare exact raw components and all effective policy settings.
+     *
+     * Example:
+     * HttpUri::parse('/orders')->equalsIncludingPolicies(HttpUri::parse('/orders', WhenRelativePathWithHost::Throw)); // false
+     */
+    public function equalsIncludingPolicies(#[\SensitiveParameter] self $other): bool {
+        return $this->equals($other) && $this->effectivePolicies->equals($other->effectivePolicies);
+    }
+
+    /**
      * Return the current raw URI reference as a string.
      *
      * Example:
@@ -264,39 +476,60 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
-     * Serialize only the current raw reference, not the native URI object.
+     * Serialize the current raw reference and all effective policies as versioned scalar data.
      * The serialized value may contain sensitive information and is not redacted.
      *
      * Example:
      * $uri = HttpUri::parse('https://[2001:DB8::1]/');
-     * $uri->__serialize(); // ['raw' => 'https://[2001:DB8::1]/']
+     * $uri->__serialize()['raw']; // 'https://[2001:DB8::1]/'
+     * $uri->__serialize()['version']; // 1
      *
-     * @return array{raw: string}
+     * @return array{version: int, raw: string, policies: array{WhenRelativePathWithHost: string, SchemeAndHostCase: string}}
      */
     public function __serialize(): array {
-        return ['raw' => $this->value()];
+        return [
+            'version'  => 1,
+            'raw'      => $this->value(),
+            'policies' => $this->effectivePolicies->toVersionOne(),
+        ];
     }
 
     /**
-     * Reconstruct the parsed URI through the same validation as parse().
+     * Restore a validated completed state without applying conversions.
+     * Legacy unversioned references use fixed historical defaults.
      * Redaction applies to this method's arguments, not to PHP's unserialize() caller frame.
      *
      * Example:
-     * $uri = HttpUri::parse('https://[2001:DB8::1]/');
+     * $uri = HttpUri::parse('https://[2001:DB8::1]/', SchemeAndHostCase::LowerCase);
      * $restored = unserialize(serialize($uri));
-     * $restored->host(); // '[2001:DB8::1]'
+     * $restored->equalsIncludingPolicies($uri); // true
      *
      * @param array<array-key, mixed> $data
-     * @throws InvalidArgumentException If the serialized reference is invalid.
+     * @throws InvalidArgumentException If the serialized URI or policy state is invalid.
      */
     public function __unserialize(#[\SensitiveParameter] array $data): void {
         if (!is_string($data['raw'] ?? null)) {
             throw new InvalidArgumentException('Invalid serialized HTTP URL.');
         }
 
-        $uri = self::parse($data['raw']);
+        if (array_key_exists('version', $data)) {
+            if ($data['version'] !== 1 || count($data) !== 3 || !is_array($data['policies'] ?? null)) {
+                throw new InvalidArgumentException('Invalid serialized HTTP URI schema.');
+            }
 
-        $this->uri     = $uri->uri;
-        $this->rawPort = $uri->rawPort;
+            $policies = HttpUriPolicies::fromVersionOne($data['policies']);
+        } else {
+            $policies = HttpUriPolicies::legacy();
+        }
+
+        [$uri, $raw] = self::parseReference($data['raw']);
+
+        if (!$raw->equals(self::applyCase($raw, $policies->schemeAndHostCase))) {
+            throw new InvalidArgumentException('Serialized URI does not satisfy its retained policies.');
+        }
+
+        $this->uri               = $uri;
+        $this->rawPort           = $raw->port;
+        $this->effectivePolicies = $policies;
     }
 }
