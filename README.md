@@ -14,8 +14,16 @@ flowchart TB
         direction TB
         URL["<span style='white-space:nowrap;font-family:monospace;font-size:26px;font-weight:600'><span style='color:#64748b'>https</span>://<span style='color:#be185d'>reader</span>@<span style='color:#0d9488'>example.com</span>:<span style='color:#0891b2'>8443</span><span style='color:#2563eb'>/products/</span>?<span style='color:#b7791f'>page=2</span>#<span style='color:#9333ea'>details</span></span>"]
         subgraph Parts[" "]
-            direction LR
-            S["Scheme<br/>https"] ~~~ U["UserInfo<br/>reader"] ~~~ H["Host<br/>example.com"] ~~~ P["Port<br/>8443"] ~~~ A["Path<br/>/products/"] ~~~ Q["Query<br/>page=2"] ~~~ F["Fragment<br/>details"]
+            direction TB
+            subgraph FirstRow[" "]
+                direction LR
+                S["Scheme<br/>https"] ~~~ U["UserInfo<br/>reader"] ~~~ H["Host<br/>example.com"] ~~~ P["Port<br/>8443"]
+            end
+            subgraph SecondRow[" "]
+                direction LR
+                A["Path<br/>/products/"] ~~~ Q["Query<br/>page=2"] ~~~ F["Fragment<br/>details"]
+            end
+            FirstRow ~~~ SecondRow
         end
         URL ~~~ Parts
     end
@@ -44,6 +52,8 @@ flowchart TB
     class F fragment
     style URL fill:transparent,stroke:transparent,font-size:26px,font-weight:600
     style Parts fill:transparent,stroke:transparent
+    style FirstRow fill:transparent,stroke:transparent
+    style SecondRow fill:transparent,stroke:transparent
 ```
 
 ```php
@@ -82,13 +92,33 @@ Treat a URI as a structured reference, not merely a string to manipulate. Preser
 
 UriEx distinguishes inspection, composition, replacement, transformation, behavioral policies, representation, normalization, resolution and comparison. A valid URI composition is not the same thing as a string representation for display, and neither guarantees that two references identify the same resource.
 
-## Installation
+## Requirements and installation
 
-Requires PHP 8.5 or later within Composer's `^8.5` constraint and the URI extension (`ext-uri`).
+The Composer package is `notonza/php-uriex`. Its PSR-4 root namespace is `Notonza\PhpUriEx`.
 
-```sh
+The library requires PHP `^8.5` with the URI extension (`ext-uri`).
+
+```bash
 composer require notonza/php-uriex
 ```
+
+### Local development from a Git checkout
+
+**Using local PHP**
+
+```bash
+composer install
+vendor/bin/phpunit
+```
+
+**Using Docker**
+
+```bash
+docker compose up -d --build --remove-orphans
+docker compose exec php bash
+```
+
+See [Running examples in Docker](#running-examples-in-docker) for requirements and further instructions. See [local development](https://github.com/gachakra/php-uriex/blob/main/docs/development/setup.md) for detailed setup, dependency synchronization and troubleshooting.
 
 ## HttpUri
 
@@ -287,13 +317,23 @@ The roadmap describes intended areas, not committed signatures, delivery dates o
 - [Documentation index](https://github.com/gachakra/php-uriex/blob/main/docs/README.md)
 - [Executable examples](https://github.com/gachakra/php-uriex/blob/main/examples/README.md)
 
-From a local Git checkout with dependencies installed:
+## Running the HttpUri examples
 
-```sh
+After [setting up your development environment](#local-development-from-a-git-checkout), run each script independently with assertions enabled:
+
+```bash
 php -d zend.assertions=1 -d assert.exception=1 examples/HttpUri/Composition.php
 ```
 
-See [local development](https://github.com/gachakra/php-uriex/blob/main/docs/development/setup.md) for Composer, Docker, tests and troubleshooting. Examples and development documentation are repository resources, not part of the Composer distribution archive.
+See the [complete example list](https://github.com/gachakra/php-uriex/blob/main/examples/README.md). Examples and development documentation are repository resources, not part of the Composer distribution archive.
+
+### Running examples in Docker
+
+Use Docker Compose 2.39.3 or later so that the local build provenance setting is correctly forwarded to Bake.
+
+Follow the [Docker setup above](#local-development-from-a-git-checkout), then run the same example commands or `vendor/bin/phpunit` inside the PHP container. Exit the shell and run `docker compose down` when finished.
+
+See [local development](https://github.com/gachakra/php-uriex/blob/main/docs/development/setup.md) for configuration, dependency synchronization and troubleshooting.
 
 ## License
 
