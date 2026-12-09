@@ -91,43 +91,32 @@ final readonly class RawComponents {
         );
     }
 
+    /**
+     * Replace selected raw fields in one tuple without validating or applying policies.
+     * Missing keys retain their original values; explicit null replaces an optional field.
+     *
+     * @param array{scheme?: ?string, userInfo?: ?string, host?: ?string, port?: ?string, path?: string, query?: ?string, fragment?: ?string} $components
+     */
+    public function withComponents(#[\SensitiveParameter] array $components): self {
+        return new self(...array_replace($this->all(), $components));
+    }
+
     public function withHost(#[\SensitiveParameter] ?string $host): self {
-        return new self(
-            $this->scheme,
-            $this->userInfo,
-            $host,
-            $this->port,
-            $this->path,
-            $this->query,
-            $this->fragment,
-        );
+        return $this->withComponents(['host' => $host]);
     }
 
     public function withPath(#[\SensitiveParameter] string $path): self {
-        return new self(
-            $this->scheme,
-            $this->userInfo,
-            $this->host,
-            $this->port,
-            $path,
-            $this->query,
-            $this->fragment,
-        );
+        return $this->withComponents(['path' => $path]);
     }
 
     public function withSchemeAndHost(
         #[\SensitiveParameter] ?string $scheme,
         #[\SensitiveParameter] ?string $host,
     ): self {
-        return new self(
-            $scheme,
-            $this->userInfo,
-            $host,
-            $this->port,
-            $this->path,
-            $this->query,
-            $this->fragment,
-        );
+        return $this->withComponents([
+            'scheme' => $scheme,
+            'host'   => $host,
+        ]);
     }
 
     public function equals(#[\SensitiveParameter] self $other): bool {
