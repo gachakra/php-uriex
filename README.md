@@ -39,9 +39,109 @@ Textual accessors return raw components without delimiters; absent optional comp
 
 The factory rejects malformed URI references, non-HTTP(S) schemes, and empty hosts in authorities with `InvalidArgumentException`. Relative paths, network-path references, query-only references, fragment-only references, and the empty reference are supported. This is not a network destination, redirect, or security-policy validator.
 
+### Behavioral Policies
+
+HttpUri separates what a URI represents from how it behaves.
+
+Policies are retained by each immutable URI instance and govern how subsequent operations are performed.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\WhenRelativePathWithHost;
+use Notonza\PhpUriEx\SchemeAndHostCase;
+
+$reference = HttpUri::parse('../Orders');
+
+$reference->withHost('Example.COM')->value();
+// '//Example.COM/../Orders'
+
+$uri = $reference->withPolicies(
+    WhenRelativePathWithHost::ToAbsoluteRemovingDots,
+    SchemeAndHostCase::LowerCase,
+);
+
+$uri->withHost('Example.COM')->value();
+// '//example.com/Orders'
+
+$reference->value();
+// '../Orders'
+```
+
+The same component operation can produce different results according to the retained policies, without changing the original URI.
+
+**WhenRelativePathWithHost**
+
+Controls how a nonempty rootless path is handled when combined with a nonempty host. Empty paths and already rooted paths are unaffected.
+
+| Policy | Resulting path for `../Orders` |
+| --- | --- |
+| `Throw` | `InvalidArgumentException` |
+| `ToAbsolutePreservingDots` (default) | `/../Orders` |
+| `ToAbsoluteRemovingDots` | `/Orders` |
+
+**SchemeAndHostCase**
+
+Controls the actual spelling of the scheme and host.
+
+| Policy | Result for `HTTPS://Example.COM` |
+| --- | --- |
+| `Preserve` (default) | `HTTPS://Example.COM` |
+| `LowerCase` | `https://example.com` |
+
+Policies do not imply general normalization or reference resolution. Case conversion preserves percent-triplet spelling and leaves unrelated components unchanged. Dot removal handles only literal dot segments when rooting a path.
+
+See [Behavioral Policies](https://github.com/gachakra/php-uriex/blob/develop/docs/http-uri-policies.md) for detailed contracts.
+
+### Equality
+
+URI values and behavioral policies have distinct equality semantics.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\WhenRelativePathWithHost;
+
+$a = HttpUri::parse('../Orders');
+
+$b = $a->withPolicies(
+    WhenRelativePathWithHost::Throw,
+);
+
+$a->equals($b);                  // true
+$a->equalsIncludingPolicies($b); // false
+```
+
+`equals()` compares raw component values and presence, including raw port spelling, independently of policies.
+
+`equalsIncludingPolicies()` additionally compares the effective policy settings.
+
+Neither operation implies normalized resource identity.
+
 ### Serialization
 
-PHP serialization stores only the original URI reference. Unserialization parses and validates that reference again, preserving the original component representations, including compressed IPv6 hosts.
+PHP serialization preserves the current raw URI reference and all effective behavioral policies, including defaults, in a versioned scalar payload.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\SchemeAndHostCase;
+
+HttpUri::parse('https://example.com:00443/Orders', SchemeAndHostCase::LowerCase)
+    ->__serialize();
+
+// [
+//     'version'  => 1,
+//     'raw'      => 'https://example.com:00443/Orders',
+//     'policies' => [
+//         'WhenRelativePathWithHost' => 'ToAbsolutePreservingDots',
+//         'SchemeAndHostCase'        => 'LowerCase',
+//     ],
+// ]
+```
+
+The schema version is independent of the package version.
+
+Unserialization validates the stored URI and policy settings without applying conversions. Invalid schemas, unsupported versions, and inconsistent policy states are rejected.
+
+Legacy unversioned raw-only payloads remain readable, preserving their exact raw component representations and restoring the fixed historical defaults (`ToAbsolutePreservingDots` and `Preserve`). Unrelated legacy fields are ignored and cannot select policies.
 
 ### Userinfo
 
@@ -54,7 +154,7 @@ $uri->host();     // 'example.com'
 
 Userinfo is preserved as a URI component, not interpreted as authentication credentials. Its presence does not imply that the reference is suitable for an HTTP request. [RFC 9110 §4.2.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4) prohibits generating userinfo in HTTP message target URIs or field values and recommends rejecting userinfo in untrusted HTTP(S) references before use.
 
-**Sensitive information:** `value()`, `__toString()`, and `userInfo()` return unredacted values. Object dumps and serialized data may also expose the original reference. Do not log or dump untrusted or sensitive URLs without applying an appropriate redaction policy; other components, including query parameters, can also contain secrets.
+**Sensitive information:** `value()`, `__toString()`, and `userInfo()` return unredacted values. Object dumps and serialized data may also expose the current raw reference. Do not log or dump untrusted or sensitive URLs without applying an appropriate redaction policy; other components, including query parameters, can also contain secrets.
 
 ## Development requirements
 
