@@ -6,6 +6,11 @@ namespace Tests;
 
 use InvalidArgumentException;
 use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\HttpUriPolicy;
+use Notonza\PhpUriEx\Internal\HttpUriPolicies;
+use Notonza\PhpUriEx\Internal\RawComponents;
+use Notonza\PhpUriEx\SchemeAndHostCase;
+use Notonza\PhpUriEx\WhenRelativePathWithHost;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use SensitiveParameterValue;
@@ -42,7 +47,7 @@ final class HttpUriExceptionTest extends TestCase {
                 self::fail('Expected InvalidArgumentException.');
             } catch (InvalidArgumentException $exception) {
                 self::assertSame($message, $exception->getMessage());
-                $this->assertRedactedTrace($exception, ['parse']);
+                $this->assertRedactedTrace($exception, ['parseReference', 'parse']);
             }
         }
     }
@@ -50,8 +55,8 @@ final class HttpUriExceptionTest extends TestCase {
     public function testInvalidDeserializationRedactsExceptionArguments(): void {
         $inputs = [
             [['raw' => ['fixture-query']], ['__unserialize']],
-            [['raw' => 'https://example.com/fixture-path?key=fixture-query%zz'], ['parse', '__unserialize']],
-            [['raw' => "https://fixture-user:fixture-pass@example.com/?key=fixture-query\0"], ['parse', '__unserialize']],
+            [['raw' => 'https://example.com/fixture-path?key=fixture-query%zz'], ['parseReference', '__unserialize']],
+            [['raw' => "https://fixture-user:fixture-pass@example.com/?key=fixture-query\0"], ['parseReference', '__unserialize']],
         ];
 
         foreach ($inputs as [$data, $expectedFrames]) {
@@ -76,7 +81,7 @@ final class HttpUriExceptionTest extends TestCase {
             self::fail('Expected InvalidArgumentException.');
         } catch (InvalidArgumentException $exception) {
             self::assertSame('Invalid URI reference.', $exception->getMessage());
-            $this->assertRedactedTrace($exception, ['parse', '__unserialize'], checkRenderedTrace: false);
+            $this->assertRedactedTrace($exception, ['parseReference', '__unserialize'], checkRenderedTrace: false);
 
             // PHP owns the outer unserialize() frame; the library cannot redact its arguments.
             self::assertContains('unserialize', array_column($exception->getTrace(), 'function'));
@@ -93,13 +98,123 @@ final class HttpUriExceptionTest extends TestCase {
         self::assertSame('/fixture-path%00', $uri->path());
         self::assertSame('key=fixture-query%00', $uri->query());
         self::assertSame('fixture-fragment%00', $uri->fragment());
-        self::assertSame(['raw' => $value], $uri->__serialize());
+        self::assertSame([
+            'version'  => 1,
+            'raw'      => $value,
+            'policies' => [
+                'WhenRelativePathWithHost' => 'ToAbsolutePreservingDots',
+                'SchemeAndHostCase'        => 'Preserve',
+            ],
+        ], $uri->__serialize());
 
         $restored = unserialize(serialize($uri));
 
         self::assertInstanceOf(HttpUri::class, $restored);
         self::assertSame($value, $restored->value());
         self::assertSame($uri->__serialize(), $restored->__serialize());
+    }
+
+    public function testPolicyOperationsRedactMalformedCandidates(): void {
+        $uri = HttpUri::parse(
+            'HTTPS://fixture-user:fixture-pass@example.com:00443/?key=fixture-query#fixture-fragment',
+            WhenRelativePathWithHost::ToAbsoluteRemovingDots,
+            SchemeAndHostCase::LowerCase,
+        );
+
+        $unsupported = new class implements HttpUriPolicy {
+            public string $value = 'fixture-query';
+        };
+
+        $operations = [
+            static fn() => $uri->withPath("fixture-path\0/../Orders"),
+            static fn() => $uri->withPath('fixture-path%zz/../Orders'),
+            static fn() => $uri->withPath('fixture-path?injected/../Orders'),
+            static fn() => $uri->withHost('fixture-user@example.com'),
+            static fn() => $uri->withHost('example.com:80'),
+            static fn() => $uri->withPolicies($unsupported),
+            static fn() => HttpUri::parse('/fixture-path', $unsupported),
+            static fn() => $uri->policy('fixture-query'),
+        ];
+
+        foreach ($operations as $operation) {
+            try {
+                $operation();
+                self::fail('Expected InvalidArgumentException.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertPolicyTraceRedacted($exception);
+            }
+        }
+    }
+
+    public function testVersionedRestorationRedactsInvalidState(): void {
+        $policies = [
+            'WhenRelativePathWithHost' => 'ToAbsoluteRemovingDots',
+            'SchemeAndHostCase'        => 'LowerCase',
+        ];
+        $inputs = [
+            [
+                'version'  => 1,
+                'raw'      => 'HTTPS://fixture-user:fixture-pass@EXAMPLE.COM/fixture-path?key=fixture-query#fixture-fragment',
+                'policies' => $policies,
+            ],
+            [
+                'version'  => 1,
+                'raw'      => '/fixture-path',
+                'policies' => array_replace($policies, ['SchemeAndHostCase' => 'fixture-query']),
+            ],
+            [
+                'version'  => 1,
+                'raw'      => "/fixture-path\0",
+                'policies' => $policies,
+            ],
+        ];
+
+        foreach ($inputs as $data) {
+            $uri = (new ReflectionClass(HttpUri::class))->newInstanceWithoutConstructor();
+
+            try {
+                $uri->__unserialize($data);
+                self::fail('Expected InvalidArgumentException.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertPolicyTraceRedacted($exception);
+            }
+        }
+    }
+
+    private function assertPolicyTraceRedacted(InvalidArgumentException $exception): void {
+        self::assertNull($exception->getPrevious());
+
+        $redacted = 0;
+
+        foreach ($exception->getTrace() as $frame) {
+            self::assertNotSame(Uri::class, $frame['class'] ?? null);
+
+            if (!in_array($frame['class'] ?? null, [HttpUri::class, RawComponents::class, HttpUriPolicies::class], true)) {
+                continue;
+            }
+
+            foreach ($frame['args'] ?? [] as $argument) {
+                if ($argument instanceof SensitiveParameterValue) {
+                    $redacted++;
+                    continue;
+                }
+
+                // Only the closed, already validated settings may be visible.
+                self::assertTrue(
+                    $argument instanceof HttpUriPolicies
+                        || $argument instanceof SchemeAndHostCase
+                        || $argument instanceof WhenRelativePathWithHost,
+                    'Unexpected unredacted library argument.',
+                );
+            }
+        }
+
+        self::assertGreaterThan(0, $redacted);
+
+        foreach (['fixture-user', 'fixture-pass', 'fixture-path', 'fixture-query', 'fixture-fragment'] as $marker) {
+            self::assertStringNotContainsString($marker, $exception->getMessage());
+            self::assertStringNotContainsString($marker, $exception->getTraceAsString());
+        }
     }
 
     /**

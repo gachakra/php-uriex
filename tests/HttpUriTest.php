@@ -90,7 +90,14 @@ final class HttpUriTest extends TestCase {
     public function testSerializationPreservesOriginalComponents(string $value): void {
         $uri = HttpUri::parse($value);
 
-        self::assertSame(['raw' => $value], $uri->__serialize());
+        self::assertSame([
+            'version'  => 1,
+            'raw'      => $value,
+            'policies' => [
+                'WhenRelativePathWithHost' => 'ToAbsolutePreservingDots',
+                'SchemeAndHostCase'        => 'Preserve',
+            ],
+        ], $uri->__serialize());
 
         $restored = unserialize(serialize($uri));
 
