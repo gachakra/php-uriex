@@ -37,8 +37,13 @@ $uri->value(without: UriSlash::Trailing);
 ```mermaid
 flowchart TB
     subgraph One["One URI"]
-        direction LR
-        S["Scheme<br/>https"] ~~~ U["UserInfo<br/>reader"] ~~~ H["Host<br/>example.com"] ~~~ P["Port<br/>8443"] ~~~ A["Path<br/>/products/"] ~~~ Q["Query<br/>page=2"] ~~~ F["Fragment<br/>details"]
+        direction TB
+        URL["<span style='white-space:nowrap;font-family:monospace'><span style='color:#64748b'>https</span>://<span style='color:#be185d'>reader</span>@<span style='color:#0d9488'>example.com</span>:<span style='color:#0891b2'>8443</span><span style='color:#2563eb'>/products/</span>?<span style='color:#b7791f'>page=2</span>#<span style='color:#9333ea'>details</span></span>"]
+        subgraph Parts[" "]
+            direction LR
+            S["Scheme<br/>https"] ~~~ U["UserInfo<br/>reader"] ~~~ H["Host<br/>example.com"] ~~~ P["Port<br/>8443"] ~~~ A["Path<br/>/products/"] ~~~ Q["Query<br/>page=2"] ~~~ F["Fragment<br/>details"]
+        end
+        URL ~~~ Parts
     end
     subgraph Many["Multiple compositions"]
         direction LR
@@ -49,14 +54,22 @@ flowchart TB
     end
     One --> Many
 
-    classDef endpoint fill:#0d948818,stroke:#0d9488
-    classDef path fill:#3b82f618,stroke:#3b82f6
+    classDef scheme fill:#64748b18,stroke:#64748b
+    classDef userinfo fill:#be185d18,stroke:#be185d
+    classDef host fill:#0d948818,stroke:#0d9488
+    classDef port fill:#0891b218,stroke:#0891b2
+    classDef path fill:#2563eb18,stroke:#2563eb
     classDef query fill:#b7791f18,stroke:#b7791f
     classDef fragment fill:#9333ea18,stroke:#9333ea
-    class S,U,H,P,O,B endpoint
+    class S scheme
+    class U userinfo
+    class H,O,B host
+    class P port
     class A path
     class Q,C query
     class F fragment
+    style URL fill:transparent,stroke:transparent
+    style Parts fill:transparent,stroke:transparent
 ```
 
 The original URI remains unchanged. A single structured reference can serve different purposes without manually assembling its delimiters. Userinfo is included here to illustrate the component model, not as a recommendation for HTTP request URIs.
