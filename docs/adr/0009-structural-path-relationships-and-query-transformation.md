@@ -107,3 +107,11 @@ Validate the path and query examples with independently authored synthetic cases
 
 - [RFC 3986, sections 3.3, 3.4, 5 and 6](https://www.rfc-editor.org/rfc/rfc3986.html)
 - [WHATWG URL Standard: application/x-www-form-urlencoded](https://url.spec.whatwg.org/#application/x-www-form-urlencoded)
+
+## Follow-up: query key inspection and lookup (2026-12-10)
+
+Key presence and value lookup deserve explicit contracts alongside pair selection and transformation. For example, pagination, filtering and optional UI state often require reading a named field without rewriting the query. Candidate operations include has(), a single-value lookup, and an all-occurrences lookup; exact names, return types and missing-key behavior remain undecided.
+
+Distinguish absent keys, valueless fields, explicitly empty values, nonempty textual values (including '0' and 'null') and repeated names. Do not use truthiness, an inferred scalar type or an associative-array conversion to determine presence. A nullable single-value result alone may not distinguish absence from a valueless field. Specify whether lookup matches raw or explicitly decoded names, how duplicate occurrences are selected or reported, and whether absence is represented by a result type, a nullable result with a separate presence predicate, or an exception. Preserve ordered pairs and the original raw representation; do not implicitly normalize or discard fields.
+
+This is a proposed component-level contract, not an extension to the existing scalar HttpUri::query() accessor or a commitment to a particular API.

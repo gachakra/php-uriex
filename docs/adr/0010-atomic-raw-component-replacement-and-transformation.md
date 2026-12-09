@@ -28,3 +28,21 @@ Replacement, selection, exact composition, representation and policy remain dist
 - Skip absent donor fields: useful for a different merge contract, but ambiguous for explicit selected replacement.
 - Accept a callable in replace(): mixes explicit replacement with computation and obscures callback contracts.
 - Generic callback collection: unnecessary for the initial single-component transformation; defer until there is a concrete atomic multi-callback use case.
+
+## Follow-up: proposed presence-based component overlay (2026-12-10)
+
+Status of this follow-up: Proposed; the accepted replacement and transformation contracts above are unchanged.
+
+Applications can assemble reference information from independently completed values, such as endpoint defaults and a partial reference. Investigate an overlay operation that applies donor information without treating every absent donor component as an instruction to remove the receiver's value. Unlike replaceFrom(), this operation would have an explicit presence-based copying contract. Unlike RFC resolution, it would combine component information rather than interpret a reference against a base. Unlike query-pair merging, it would operate at the URI component boundary.
+
+For an independently illustrative case, consider a receiver of `https://example.org/catalog?sort=name#results` and a donor of `?sort=price`. If absent optional fields and an empty donor path are skipped, the candidate result is `https://example.org/catalog?sort=price#results`. This is an example of one possible contract, not an adopted rule.
+
+Open questions:
+
+- Whether presence means non-null for optional components and nonempty for the path; distinguish absent fields from explicit empty values such as an empty query, fragment or port. Decide whether and how an intentionally empty path can be expressed, since a completed reference always has a string path.
+- Whether all present fields or only an explicit component selection participate; consider repeated overlays, precedence, and whether exact removal should remain an explicit replacement operation.
+- How to handle dependent components and incompatible combinations, including authority, scheme and path roles. A scheme or host change must not implicitly erase a retained port, userinfo or other field; assess the consequences of retaining such values and reject invalid final structures.
+- Assemble the intended tuple atomically, preserve receiver policies and reuse checked construction. The donor contributes its current completed raw values, not historical input or its policy settings. Decide whether multi-donor application requires a separate atomic contract.
+- Evaluate the name overlay() and alternatives such as a separately named presence-based replacement; do not change the meaning of replaceFrom() or replaceFromExcept().
+
+The operation does not establish safe destinations or semantic URI equivalence. It can be investigated independently of component value objects. The initial stable release does not require it.
