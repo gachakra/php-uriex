@@ -8,6 +8,8 @@ UriEx stands for **URI Extension**, enabling flexible, explicit, and expressive 
 
 Immutable URI objects, component-level operations, and structured composition for PHP >= 8.5.
 
+<br><br>
+
 ```mermaid
 ---
 config:
@@ -26,11 +28,14 @@ flowchart TB
     subgraph One["<span style='font-size:20px;font-weight:600'>One URI</span>"]
         direction TB
         URL["<span style='white-space:nowrap;font-family:monospace;font-size:26px;font-weight:600'><span style='color:#64748b'>https</span>://<span style='color:#be185d'>reader</span>@<span style='color:#0d9488'>example.com</span>:<span style='color:#0891b2'>8443</span><span style='color:#2563eb'>/products/</span>?<span style='color:#b7791f'>page=2</span>#<span style='color:#9333ea'>details</span></span>"]
-        subgraph Parts[" "]
-            direction LR
-            S["Scheme<br/>https"] ~~~ U["UserInfo<br/>reader"] ~~~ H["Host<br/>example.com"] ~~~ P["Port<br/>8443"] ~~~ A["Path<br/>/products/"] ~~~ Q["Query<br/>page=2"] ~~~ F["Fragment<br/>details"]
-        end
-        URL ~~~ Parts
+        S["Scheme<br/>https"]
+        U["UserInfo<br/>reader"]
+        H["Host<br/>example.com"]
+        P["Port<br/>8443"]
+        A["Path<br/>/products/"]
+        Q["Query<br/>page=2"]
+        F["Fragment<br/>details"]
+        URL ~~~ S & U & H & P & A & Q & F
     end
     subgraph Many["<span style='font-size:20px;font-weight:600'>Multiple compositions</span>"]
         direction LR
@@ -58,7 +63,6 @@ flowchart TB
     style URL fill:transparent,stroke:transparent,font-size:26px,font-weight:600
     style One font-size:20px,font-weight:600,fill:transparent,stroke:#64748b
     style Many font-size:20px,font-weight:600,fill:transparent,stroke:#64748b
-    style Parts fill:transparent,stroke:transparent
     style O font-size:16px
     style B font-size:16px
     style C font-size:16px
