@@ -8,37 +8,11 @@ UriEx stands for **URI Extension**, enabling flexible, explicit, and expressive 
 
 Immutable URI objects, component-level operations, and structured composition for PHP >= 8.5.
 
-```php
-use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComposition;
-use Notonza\PhpUriEx\UriSlash;
-
-$uri = HttpUri::parse('https://reader@example.com:8443/products/?page=2#details');
-
-$uri->value();
-// 'https://reader@example.com:8443/products/?page=2#details'
-
-$uri->as(HttpUriComposition::Origin)->value();
-// 'https://example.com:8443'
-
-$uri->as(HttpUriComposition::Authority)->value();
-// '//reader@example.com:8443'
-
-$uri->as(HttpUriComposition::Path_Query)->value();
-// '/products/?page=2'
-
-$uri->as(HttpUriComposition::WithoutFragment)->value();
-// 'https://reader@example.com:8443/products/?page=2'
-
-$uri->value(without: UriSlash::Trailing);
-// 'https://reader@example.com:8443/products?page=2#details'
-```
-
 ```mermaid
 flowchart TB
     subgraph One["One URI"]
         direction TB
-        URL["<span style='white-space:nowrap;font-family:monospace'><span style='color:#64748b'>https</span>://<span style='color:#be185d'>reader</span>@<span style='color:#0d9488'>example.com</span>:<span style='color:#0891b2'>8443</span><span style='color:#2563eb'>/products/</span>?<span style='color:#b7791f'>page=2</span>#<span style='color:#9333ea'>details</span></span>"]
+        URL["<span style='white-space:nowrap;font-family:monospace;font-size:26px;font-weight:600'><span style='color:#64748b'>https</span>://<span style='color:#be185d'>reader</span>@<span style='color:#0d9488'>example.com</span>:<span style='color:#0891b2'>8443</span><span style='color:#2563eb'>/products/</span>?<span style='color:#b7791f'>page=2</span>#<span style='color:#9333ea'>details</span></span>"]
         subgraph Parts[" "]
             direction LR
             S["Scheme<br/>https"] ~~~ U["UserInfo<br/>reader"] ~~~ H["Host<br/>example.com"] ~~~ P["Port<br/>8443"] ~~~ A["Path<br/>/products/"] ~~~ Q["Query<br/>page=2"] ~~~ F["Fragment<br/>details"]
@@ -68,8 +42,34 @@ flowchart TB
     class A path
     class Q,C query
     class F fragment
-    style URL fill:transparent,stroke:transparent
+    style URL fill:transparent,stroke:transparent,font-size:26px,font-weight:600
     style Parts fill:transparent,stroke:transparent
+```
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\HttpUriComposition;
+use Notonza\PhpUriEx\UriSlash;
+
+$uri = HttpUri::parse('https://reader@example.com:8443/products/?page=2#details');
+
+$uri->value();
+// 'https://reader@example.com:8443/products/?page=2#details'
+
+$uri->as(HttpUriComposition::Origin)->value();
+// 'https://example.com:8443'
+
+$uri->as(HttpUriComposition::Authority)->value();
+// '//reader@example.com:8443'
+
+$uri->as(HttpUriComposition::Path_Query)->value();
+// '/products/?page=2'
+
+$uri->as(HttpUriComposition::WithoutFragment)->value();
+// 'https://reader@example.com:8443/products/?page=2'
+
+$uri->value(without: UriSlash::Trailing);
+// 'https://reader@example.com:8443/products?page=2#details'
 ```
 
 The original URI remains unchanged. A single structured reference can serve different purposes without manually assembling its delimiters. Userinfo is included here to illustrate the component model, not as a recommendation for HTTP request URIs.
