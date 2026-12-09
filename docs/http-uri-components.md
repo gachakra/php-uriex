@@ -18,6 +18,28 @@ The common UriComponent and scheme-specific HttpUriComponent are separate intege
 
 Both enums expose NONE (0), AUTHORITY (14), and ALL (127) integer masks. HttpUriComponent additionally exposes ORIGIN (13), selecting scheme, host and raw port. ORIGIN does not implement HTTP origin equivalence or infer a default port.
 
+## Presence and classification
+
+```php
+$uri = HttpUri::parse('HTTPS://@example.com:?#');
+
+$uri->hasScheme();       // true
+$uri->hasUserInfo();     // true: present but empty
+$uri->hasHost();         // true
+$uri->hasPort();         // true: present but empty
+$uri->port();            // null
+$uri->hasPath();         // false
+$uri->hasQuery();        // true: present but empty
+$uri->hasFragment();     // true: present but empty
+$uri->isHttps();         // true
+$uri->isHttp();          // false
+$uri->isAbsolute();      // true
+```
+
+Presence of an optional component means its raw value is not null, even if that value is empty. A port field can be present without a numeric port. The path always has a string value; hasPath() tests whether that value is nonempty, so '/' counts as a path. hasLeadingSlash() and hasTrailingSlash() inspect literal boundaries of the current raw path, not encoded slashes or URI delimiters. Both are true for '/'.
+
+isEmpty() identifies the empty reference only: '?', '#' and '/' are not empty references. Scheme classification is ASCII case-insensitive and requires an explicit scheme; a network-path reference is not classified as HTTP or HTTPS. These predicates inspect the current completed value, independently of the history or policy settings, and do not establish request suitability or destination safety.
+
 ## Selection and scoped equality
 
 ~~~php

@@ -907,6 +907,130 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
+     * Return whether an explicit scheme is present.
+     *
+     * Example:
+     * HttpUri::parse('//example.com')->hasScheme(); // false
+     */
+    public function hasScheme(): bool {
+        return $this->scheme() !== null;
+    }
+
+    /**
+     * Return whether userinfo is present, including an empty userinfo.
+     *
+     * Example:
+     * HttpUri::parse('https://@example.com')->hasUserInfo(); // true
+     */
+    public function hasUserInfo(): bool {
+        return $this->userInfo() !== null;
+    }
+
+    /**
+     * Return whether an authority host is present.
+     *
+     * Example:
+     * HttpUri::parse('//example.com')->hasHost(); // true
+     */
+    public function hasHost(): bool {
+        return $this->host() !== null;
+    }
+
+    /**
+     * Return whether an explicit port field is present, including an empty port.
+     * Use port() !== null to test for an explicit numeric port.
+     *
+     * Example:
+     * HttpUri::parse('https://example.com:')->hasPort(); // true
+     */
+    public function hasPort(): bool {
+        return $this->rawPort() !== null;
+    }
+
+    /**
+     * Return whether the raw path is nonempty. The root path counts as nonempty.
+     *
+     * Example:
+     * HttpUri::parse('https://example.com/')->hasPath(); // true
+     */
+    public function hasPath(): bool {
+        return $this->path() !== '';
+    }
+
+    /**
+     * Return whether a query is present, including an empty query.
+     *
+     * Example:
+     * HttpUri::parse('/items?')->hasQuery(); // true
+     */
+    public function hasQuery(): bool {
+        return $this->query() !== null;
+    }
+
+    /**
+     * Return whether a fragment is present, including an empty fragment.
+     *
+     * Example:
+     * HttpUri::parse('/items#')->hasFragment(); // true
+     */
+    public function hasFragment(): bool {
+        return $this->fragment() !== null;
+    }
+
+    /**
+     * Return whether the raw path starts with a literal slash, including the root.
+     *
+     * Example:
+     * HttpUri::parse('/')->hasLeadingSlash(); // true
+     */
+    public function hasLeadingSlash(): bool {
+        return str_starts_with($this->path(), '/');
+    }
+
+    /**
+     * Return whether the raw path ends with a literal slash, including the root.
+     *
+     * Example:
+     * HttpUri::parse('/items/?page=2')->hasTrailingSlash(); // true
+     */
+    public function hasTrailingSlash(): bool {
+        return str_ends_with($this->path(), '/');
+    }
+
+    /**
+     * Return whether this is the empty URI reference, independently of policies.
+     * An explicit empty query or fragment is not an empty reference.
+     *
+     * Example:
+     * HttpUri::parse('')->isEmpty(); // true
+     */
+    public function isEmpty(): bool {
+        return !$this->hasHost() && !$this->hasPath() && !$this->hasQuery() && !$this->hasFragment();
+    }
+
+    /**
+     * Return whether the explicit scheme is HTTP, ignoring ASCII letter case.
+     * This does not assess HTTP request suitability.
+     *
+     * Example:
+     * HttpUri::parse('HTTP://example.com')->isHttp(); // true
+     */
+    public function isHttp(): bool {
+        return $this->uri->getScheme() === 'http';
+    }
+
+    /**
+     * Return whether the explicit scheme is HTTPS, ignoring ASCII letter case.
+     * This does not assess transport security or request suitability.
+     *
+     * Example:
+     * HttpUri::parse('HTTPS://example.com')->isHttps(); // true
+     */
+    public function isHttps(): bool {
+        return $this->uri->getScheme() === 'https';
+    }
+
+    /**
      * Return whether an HTTP(S) scheme is explicitly present.
      *
      * Example:
