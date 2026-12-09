@@ -99,11 +99,12 @@ final class HttpUriExceptionTest extends TestCase {
         self::assertSame('key=fixture-query%00', $uri->query());
         self::assertSame('fixture-fragment%00', $uri->fragment());
         self::assertSame([
-            'version'  => 1,
+            'version'  => 2,
             'raw'      => $value,
             'policies' => [
                 'WhenRelativePathWithHost' => 'ToAbsolutePreservingDots',
                 'SchemeAndHostCase'        => 'Preserve',
+                'RepeatedPathSlashes'      => 'Preserve',
             ],
         ], $uri->__serialize());
 

@@ -7,6 +7,7 @@ namespace Tests;
 use InvalidArgumentException;
 use Notonza\PhpUriEx\HttpUri;
 use Notonza\PhpUriEx\HttpUriPolicy;
+use Notonza\PhpUriEx\RepeatedPathSlashes;
 use Notonza\PhpUriEx\SchemeAndHostCase;
 use Notonza\PhpUriEx\WhenRelativePathWithHost;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,6 +22,7 @@ final class HttpUriPolicyTest extends TestCase {
         self::assertSame([
             WhenRelativePathWithHost::class => WhenRelativePathWithHost::ToAbsolutePreservingDots,
             SchemeAndHostCase::class        => SchemeAndHostCase::Preserve,
+            RepeatedPathSlashes::class      => RepeatedPathSlashes::Preserve,
         ], $original->policies());
         self::assertSame(SchemeAndHostCase::Preserve, $original->policy(SchemeAndHostCase::class));
 
@@ -87,6 +89,8 @@ final class HttpUriPolicyTest extends TestCase {
         yield 'different relative-path policies' => [WhenRelativePathWithHost::Throw, WhenRelativePathWithHost::ToAbsoluteRemovingDots];
         yield 'identical case policy' => [SchemeAndHostCase::LowerCase, SchemeAndHostCase::LowerCase];
         yield 'different case policies' => [SchemeAndHostCase::Preserve, SchemeAndHostCase::LowerCase];
+        yield 'identical slash policies' => [RepeatedPathSlashes::Collapse, RepeatedPathSlashes::Collapse];
+        yield 'different slash policies' => [RepeatedPathSlashes::Preserve, RepeatedPathSlashes::Collapse];
     }
 
     public function testRejectsUnsupportedPolicyOnParse(): void {
@@ -264,11 +268,12 @@ final class HttpUriPolicyTest extends TestCase {
             : 'HTTPS://[2001:DB8::1]:00443/Orders?#';
 
         self::assertSame([
-            'version'  => 1,
+            'version'  => 2,
             'raw'      => $raw,
             'policies' => [
                 'WhenRelativePathWithHost' => $relativeWire,
                 'SchemeAndHostCase'        => $caseWire,
+                'RepeatedPathSlashes'      => 'Preserve',
             ],
         ], $uri->__serialize());
 
@@ -316,6 +321,7 @@ final class HttpUriPolicyTest extends TestCase {
             self::assertSame($value, $uri->value());
             self::assertSame(WhenRelativePathWithHost::ToAbsolutePreservingDots, $uri->policy(WhenRelativePathWithHost::class));
             self::assertSame(SchemeAndHostCase::Preserve, $uri->policy(SchemeAndHostCase::class));
+            self::assertSame(RepeatedPathSlashes::Preserve, $uri->policy(RepeatedPathSlashes::class));
         }
     }
 
@@ -339,7 +345,7 @@ final class HttpUriPolicyTest extends TestCase {
         ];
 
         yield 'null version' => [array_replace($data, ['version' => null])];
-        yield 'unknown version' => [array_replace($data, ['version' => 2])];
+        yield 'unknown version' => [array_replace($data, ['version' => 3])];
         yield 'string version' => [array_replace($data, ['version' => '1'])];
         yield 'boolean version' => [array_replace($data, ['version' => true])];
         yield 'extra key' => [$data + ['extra' => true]];
