@@ -9,10 +9,20 @@ UriEx stands for **URI Extension**, enabling flexible, explicit, and expressive 
 Immutable URI objects, component-level operations, and structured composition for PHP >= 8.5.
 
 ```mermaid
+---
+config:
+  flowchart:
+    nodeSpacing: 12
+    rankSpacing: 14
+    padding: 8
+    diagramPadding: 4
+  themeVariables:
+    fontSize: 14px
+---
 flowchart TB
     subgraph One["One URI"]
         direction TB
-        URL["<span style='white-space:nowrap;font-family:monospace;font-size:26px;font-weight:600'><span style='color:#64748b'>https</span>://<span style='color:#be185d'>reader</span>@<span style='color:#0d9488'>example.com</span>:<span style='color:#0891b2'>8443</span><span style='color:#2563eb'>/products/</span>?<span style='color:#b7791f'>page=2</span>#<span style='color:#9333ea'>details</span></span>"]
+        URL["<span style='white-space:nowrap;font-family:monospace;font-size:20px;font-weight:600'><span style='color:#64748b'>https</span>://<span style='color:#be185d'>reader</span>@<span style='color:#0d9488'>example.com</span>:<span style='color:#0891b2'>8443</span><span style='color:#2563eb'>/products/</span>?<span style='color:#b7791f'>page=2</span>#<span style='color:#9333ea'>details</span></span>"]
         subgraph Parts[" "]
             direction TB
             subgraph FirstRow[" "]
@@ -36,13 +46,13 @@ flowchart TB
     end
     One --> Many
 
-    classDef scheme fill:#64748b18,stroke:#64748b
-    classDef userinfo fill:#be185d18,stroke:#be185d
-    classDef host fill:#0d948818,stroke:#0d9488
-    classDef port fill:#0891b218,stroke:#0891b2
-    classDef path fill:#2563eb18,stroke:#2563eb
-    classDef query fill:#b7791f18,stroke:#b7791f
-    classDef fragment fill:#9333ea18,stroke:#9333ea
+    classDef scheme fill:#64748b18,stroke:#64748b,font-size:17px,stroke-width:1.5px
+    classDef userinfo fill:#be185d18,stroke:#be185d,font-size:17px,stroke-width:1.5px
+    classDef host fill:#0d948818,stroke:#0d9488,font-size:17px,stroke-width:1.5px
+    classDef port fill:#0891b218,stroke:#0891b2,font-size:17px,stroke-width:1.5px
+    classDef path fill:#2563eb18,stroke:#2563eb,font-size:17px,stroke-width:1.5px
+    classDef query fill:#b7791f18,stroke:#b7791f,font-size:17px,stroke-width:1.5px
+    classDef fragment fill:#9333ea18,stroke:#9333ea,font-size:17px,stroke-width:1.5px
     class S scheme
     class U userinfo
     class H,O,B host
@@ -50,10 +60,14 @@ flowchart TB
     class A path
     class Q,C query
     class F fragment
-    style URL fill:transparent,stroke:transparent,font-size:26px,font-weight:600
+    style URL fill:transparent,stroke:transparent,font-size:20px,font-weight:600
+    style One font-size:14px
     style Parts fill:transparent,stroke:transparent
     style FirstRow fill:transparent,stroke:transparent
     style SecondRow fill:transparent,stroke:transparent
+    style O font-size:14px
+    style B font-size:14px
+    style C font-size:14px
 ```
 
 ```php
