@@ -506,6 +506,7 @@ final readonly class HttpUri implements Stringable {
      * Copy the donor's selected raw components atomically, including absence and empty values.
      * Unselected components are retained; the receiver's policies apply, not the donor's.
      * No arguments select nothing. Invalid masks or incompatible final structures are rejected.
+     * Non-strict PHP callers may coerce scalar arguments to integer masks before validation.
      *
      * Example:
      * HttpUri::parse('http://example.com:8080/orders?')->replaceFrom(
@@ -527,6 +528,8 @@ final readonly class HttpUri implements Stringable {
     /**
      * Copy all donor components except the selected cases and masks, atomically.
      * No arguments copy all raw components; the receiver's policies still apply.
+     * Non-strict PHP callers may coerce scalar arguments to integer masks before validation.
+     * A coerced zero mask excludes nothing and therefore selects every donor component.
      *
      * Example:
      * HttpUri::parse('//example.com:8080/a')->replaceFromExcept(

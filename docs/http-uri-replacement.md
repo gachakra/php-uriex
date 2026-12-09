@@ -35,6 +35,8 @@ assert($uri->replaceFromExcept($donor, HttpUriComponent::Port)->value()
 
 Selection uses the same case and bitmask union as componentsOnly/Except. Duplicate cases and overlapping masks are harmless. NONE or no arguments to replaceFrom selects nothing; no arguments to replaceFromExcept selects all. Selected absent and empty values are copied exactly, not skipped. Unselected components are retained subject to explicitly applicable receiver policies. Donor policies are not transferred. The donor's already completed raw state is the source; discarded information cannot be recovered.
 
+Non-strict PHP callers may coerce scalar selectors to integer masks before the library validates them. For example, `false` may become `0` (NONE): `replaceFrom($donor, false)` then selects nothing, whereas `replaceFromExcept($donor, false)` selects every donor component. Numeric strings may also become valid but unintended masks. Validate untyped external selectors at the call site; strict callers should pass component cases or integer masks explicitly.
+
 The entire intended tuple is assembled before validation. For instance, removing Scheme and AUTHORITY together can succeed when removing Host alone fails. Incompatible structures or component reinterpretation throw InvalidArgumentException. Conditional rooting and dot removal apply only under the established host/rootless-path policy, then maintained policies apply. Validation precedes lossy conversion and is repeated for changed final tuples. The operation does not perform a series of intermediate completed-value replacements.
 
 ## Callable transformation
