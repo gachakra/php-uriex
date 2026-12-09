@@ -1,6 +1,6 @@
 # ADR 0001: Separate URI components from path and comparison policies
 
-- Status: Accepted (component scope only; implementation pending)
+- Status: Accepted (component vocabulary, selection and scoped equality)
 - Date: 2026-12-03
 
 ## Context
@@ -266,3 +266,34 @@ Adopt the distinction between rawPort(), port() and effectivePort() described ab
 Use a distinct UriSlash vocabulary for slash-related representation controls (see ADR 0005), not additional component bits. Authority prefix, path-leading slash and path-trailing slash have different structural meanings. Independent path operations and relative-reference policy are addressed in [ADR 0004](0004-path-structure-and-relative-references.md). Neither this follow-up nor the accepted component scope finalizes those API signatures.
 
 The previously deferred design directions are now being explored in ADRs 0003–0006. Their proposals do not authorize implementation or supersede the accepted component boundary.
+
+## Follow-up decision: component vocabulary and selection contract (2026-12-09)
+
+**Accepted for implementation.** The maintainer has authorized the Phase 3 design and implementation. Adopt the two integer-backed enums from the preceding follow-up, including their seven case names, backing values and integer constants. The bit positions are public compatibility commitments. The common and HTTP-specific cases have distinct native enum identities. AUTHORITY and ORIGIN remain masks, not independent components or semantic equivalence predicates.
+
+Use the following public contracts on HttpUri:
+
+~~~php
+public function component(HttpUriComponent $component): ?string;
+public function components(): array;
+public function componentsOnly(HttpUriComponent|int ...$components): array;
+public function componentsExcept(HttpUriComponent|int ...$components): array;
+public function equalsOnly(HttpUri $other, HttpUriComponent|int ...$components): bool;
+public function equalsExcept(HttpUri $other, HttpUriComponent|int ...$components): bool;
+~~~
+
+The single accessor accepts only the HTTP-specific enum. The variadic APIs accept those cases and integer masks, and combine all arguments by bitwise OR. Every integer argument must be nonnegative and contain only defined bits; reject invalid masks with InvalidArgumentException even when another argument already selects ALL. Duplicates, overlapping masks and argument order have no effect. No enum-library dependency or generic component-selection engine is introduced.
+
+The variadic union uses PHP's native parameter typing. For direct calls from a strict-typing file, non-integer scalars are rejected with TypeError. In coercive callers, PHP may convert scalar arguments to int before entering the method, and validation applies to the resulting integer mask. For example, false can become NONE, making equalsOnly() a vacuous comparison. This does not relax strict raw-component equality or mask-bit validation. Retain the native enum/int union; use strict typing at the call site and validate untyped external input before using it as a selection mask.
+
+| Selection argument | Only | Except |
+| --- | --- | --- |
+| no arguments or NONE | no components | all components |
+| ALL | all components | no components |
+| ORIGIN, Path | scheme, host, port, path | userInfo, query, fragment |
+
+Return associative raw values in canonical component declaration order (scheme, userInfo, host, port, path, query, fragment), with camelCase keys. A selected absent optional component has value null; a selected explicitly empty component has value ''; an unselected component has no key. The selected path is always a string, and the selected port is its raw spelling, never the explicit numeric or effective port. The array is a snapshot, not another URI value. Selection does not apply policies or validate the selected subset as a complete URI.
+
+Scoped equality compares selected raw values and presence with strict equality, independent of policy settings. equalsOnly() and equalsExcept() use precisely the same mask contract and canonical ordering as selection. An empty comparison scope is vacuously true; the all-component scope agrees with equals(). Neither scope asserts normalized resource identity or requires a valid composition.
+
+The selection and scoped equality contracts are distinct from the closed composition API adopted in ADR 0002. Keep normalization, derived component values, slash representation, and difference observations separate. The code, tests and review establish implementation status; this decision is not release approval.

@@ -219,6 +219,78 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
+     * Return one raw component, without structural delimiters.
+     * An absent optional component is null; Path is always a string.
+     *
+     * Example:
+     * HttpUri::parse('https://example.com:00443')->component(HttpUriComponent::Port); // '00443'
+     */
+    public function component(HttpUriComponent $component): ?string {
+        return $this->rawComponents()->component($component);
+    }
+
+    /**
+     * Return all raw component values in declaration order, including absent values.
+     *
+     * Example:
+     * HttpUri::parse('/orders?')->components();
+     * // ['scheme' => null, 'userInfo' => null, 'host' => null, 'port' => null,
+     * //  'path' => '/orders', 'query' => '', 'fragment' => null]
+     *
+     * @return array{scheme: ?string, userInfo: ?string, host: ?string, port: ?string, path: string, query: ?string, fragment: ?string}
+     */
+    public function components(): array {
+        return $this->rawComponents()->all();
+    }
+
+    /**
+     * Select the union of the supplied component cases and masks.
+     * Unselected keys are omitted. No arguments select nothing.
+     * Non-strict PHP callers may coerce scalar arguments to integer masks before validation.
+     *
+     * Example:
+     * HttpUri::parse('/orders?')->componentsOnly(HttpUriComponent::Path, HttpUriComponent::Query);
+     * // ['path' => '/orders', 'query' => '']
+     *
+     * @return array<string, ?string>
+     * @throws InvalidArgumentException If any mask is negative or contains undefined bits.
+     */
+    public function componentsOnly(HttpUriComponent|int ...$components): array {
+        return $this->rawComponents()->select(self::componentMask(...$components));
+    }
+
+    /**
+     * Select all components except the union of the supplied cases and masks.
+     * No arguments select all components.
+     * Non-strict PHP callers may coerce scalar arguments to integer masks before validation.
+     *
+     * Example:
+     * HttpUri::parse('/orders?')->componentsExcept(HttpUriComponent::ALL); // []
+     *
+     * @return array<string, ?string>
+     * @throws InvalidArgumentException If any mask is negative or contains undefined bits.
+     */
+    public function componentsExcept(HttpUriComponent|int ...$components): array {
+        return $this->rawComponents()->select(HttpUriComponent::ALL & ~self::componentMask(...$components));
+    }
+
+    private static function componentMask(HttpUriComponent|int ...$components): int {
+        $mask = HttpUriComponent::NONE;
+
+        foreach ($components as $component) {
+            $bits = $component instanceof HttpUriComponent ? $component->value : $component;
+
+            if ($bits < 0 || ($bits & ~HttpUriComponent::ALL) !== 0) {
+                throw new InvalidArgumentException('Invalid HTTP URI component mask.');
+            }
+
+            $mask |= $bits;
+        }
+
+        return $mask;
+    }
+
+    /**
      * Return a snapshot of the effective policies, including defaults, keyed by concrete enum type.
      *
      * Example:
@@ -289,6 +361,28 @@ final readonly class HttpUri implements Stringable {
      */
     public function withPath(#[\SensitiveParameter] string $path): self {
         return self::fromComponents($this->rawComponents()->withPath($path), $this->effectivePolicies);
+    }
+
+    /**
+     * Retain exactly the components of a named composition, with the receiver's policies.
+     * Unselected optional components become absent and an unselected path becomes empty.
+     * No rooting, normalization or other policy conversion is performed.
+     *
+     * Example:
+     * HttpUri::parse('https://user@example.com:00443/orders?')->as(HttpUriComposition::Host_Port_Path)->value();
+     * // '//example.com:00443/orders'
+     *
+     * @throws InvalidArgumentException If the exact composition cannot form a valid HttpUri.
+     */
+    public function as(HttpUriComposition $composition): self {
+        $intended = $this->rawComponents()->project($composition->mask());
+        $uri      = self::validateComponents($intended);
+
+        if (!$intended->equals(self::applyCase($intended, $this->effectivePolicies->schemeAndHostCase))) {
+            throw new InvalidArgumentException('URI composition does not satisfy its retained policies.');
+        }
+
+        return new self($uri, $intended->port, $this->effectivePolicies);
     }
 
     private function rawComponents(): RawComponents {
@@ -453,6 +547,45 @@ final readonly class HttpUri implements Stringable {
      */
     public function equals(#[\SensitiveParameter] self $other): bool {
         return $this->rawComponents()->equals($other->rawComponents());
+    }
+
+    /**
+     * Compare exactly the raw components selected by the supplied cases and masks.
+     * Policies are not compared. An empty comparison scope is true.
+     * Non-strict PHP callers may coerce scalar arguments to integer masks before validation.
+     *
+     * Example:
+     * HttpUri::parse('/orders?x=1')->equalsOnly(HttpUri::parse('/orders?x=2'), HttpUriComponent::Path); // true
+     *
+     * @throws InvalidArgumentException If any mask is negative or contains undefined bits.
+     */
+    public function equalsOnly(
+        #[\SensitiveParameter]
+        self                    $other,
+        HttpUriComponent|int ...$components,
+    ): bool {
+        $mask = self::componentMask(...$components);
+
+        return $this->rawComponents()->select($mask) === $other->rawComponents()->select($mask);
+    }
+
+    /**
+     * Compare all raw components except the supplied cases and masks.
+     * Policies are not compared. With no exclusions, this agrees with equals().
+     * Non-strict PHP callers may coerce scalar arguments to integer masks before validation.
+     *
+     * Example:
+     * HttpUri::parse('/orders?x=1')->equalsExcept(HttpUri::parse('/orders?x=2'), HttpUriComponent::Query); // true
+     *
+     * @throws InvalidArgumentException If any mask is negative or contains undefined bits.
+     */
+    public function equalsExcept(
+        #[\SensitiveParameter] self                 $other,
+        HttpUriComponent|int ...$components,
+    ): bool {
+        $mask = HttpUriComponent::ALL & ~self::componentMask(...$components);
+
+        return $this->rawComponents()->select($mask) === $other->rawComponents()->select($mask);
     }
 
     /**
