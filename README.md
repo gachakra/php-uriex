@@ -1,5 +1,8 @@
 # PHP UriEx
 
+[![Latest Stable Version](https://img.shields.io/packagist/v/notonza/php-uriex)](https://packagist.org/packages/notonza/php-uriex)
+<br><sup>v1.0.0 released on December 10, 2026.</sup>
+
 **One URI, multiple compositions.**
 
 UriEx stands for **URI Extension**, enabling flexible, explicit, and expressive URI manipulation in PHP.
@@ -346,6 +349,10 @@ Use Docker Compose 2.39.3 or later so that the local build provenance setting is
 Follow the [Docker setup above](#local-development-from-a-git-checkout), then run the same example commands or `vendor/bin/phpunit` inside the PHP container. Exit the shell and run `docker compose down` when finished.
 
 See [local development](https://github.com/gachakra/php-uriex/blob/main/docs/development/setup.md) for configuration, dependency synchronization and troubleshooting.
+
+## About Notonza
+
+PHP UriEx is an open-source project by [Notonza & Co.](https://notonza.dev).
 
 ## License
 
