@@ -592,6 +592,153 @@ final readonly class HttpUri implements Stringable {
         return new self($uri, $intended->port, $this->effectivePolicies);
     }
 
+    /**
+     * Explicitly normalize the current URI using RFC 3986 and HTTP-specific rules.
+     * Preserve rootless dot segments, empty query/fragment presence and retained policies.
+     * This operation is not reference resolution or an HTTP request suitability check.
+     *
+     * Example:
+     * HttpUri::parse('HTTPS://Example.COM:00443/a/../%7euser')->normalize()->value();
+     * // 'https://example.com/~user'
+     *
+     * @throws InvalidArgumentException If the normalized tuple cannot retain valid HTTP URI roles.
+     */
+    public function normalize(): self {
+        $scheme = $this->uri->getScheme();
+        $host   = $this->host();
+        $port   = $this->port();
+        $path   = self::normalizePercentEncoding($this->path());
+
+        if ($host !== null) {
+            // Normalize spelling without changing the representation of an IP literal.
+            $host = self::lowerHost(self::normalizePercentEncoding($host));
+        }
+
+        if (str_starts_with($path, '/')) {
+            $path = self::removeDotSegments($path);
+        } elseif ($path === '' && $scheme !== null) {
+            // Ordinary HTTP URI normalization, not an OPTIONS request-target operation.
+            $path = '/';
+        }
+
+        $defaultPort = match ($scheme) {
+            'http'  => 80,
+            'https' => 443,
+            default => null,
+        };
+
+        $intended = new RawComponents(
+            $scheme,
+            $this->uri->getUserInfo(),
+            $host,
+            $port === null || $port === $defaultPort ? null : (string) $port,
+            $path,
+            $this->uri->getQuery(),
+            $this->uri->getFragment(),
+        );
+
+        // Check exact normalized roles before applying maintained policies.
+        // Never use conditional rooting to repair a normalization result.
+        $validated = self::validateComponents($intended);
+
+        return self::finish($validated, $intended, $intended, $this->effectivePolicies);
+    }
+
+    // Selective percent normalization for fields whose raw structure matters.
+    // Decode only ASCII unreserved bytes; all other triplets remain encoded.
+    private static function normalizePercentEncoding(#[\SensitiveParameter] string $value): string {
+        return preg_replace_callback(
+            '~%[0-9A-Fa-f]{2}~',
+            static function (#[\SensitiveParameter] array $match): string {
+                $character = chr(hexdec(substr($match[0], 1)));
+
+                return preg_match('~^[A-Za-z0-9._\x7e-]$~D', $character) === 1
+                    ? $character
+                    : strtoupper($match[0]);
+            },
+            $value,
+        ) ?? throw new InvalidArgumentException('Unable to normalize URI percent encoding.');
+    }
+
+    /**
+     * Resolve a reference against this absolute HTTP(S) URI using RFC 3986.
+     * The receiver's policies govern the result, after native reference resolution.
+     *
+     * Example:
+     * HttpUri::parse('https://example.com/shop/items/')
+     *     ->resolve(HttpUri::parse('../orders'))->value(); // 'https://example.com/shop/orders'
+     *
+     * @throws InvalidArgumentException If the base or resolved URI is invalid.
+     */
+    public function resolve(#[\SensitiveParameter] self $reference): self {
+        return self::resolveReference($this, $reference, $this->effectivePolicies);
+    }
+
+    /**
+     * Resolve this reference against an absolute HTTP(S) base.
+     * Retain this reference's policies, not the base's policies.
+     *
+     * Example:
+     * HttpUri::parse('../orders')
+     *     ->resolveAgainst(HttpUri::parse('https://example.com/shop/items/'))->value();
+     * // 'https://example.com/shop/orders'
+     *
+     * @throws InvalidArgumentException If the base or resolved URI is invalid.
+     */
+    public function resolveAgainst(#[\SensitiveParameter] self $base): self {
+        return self::resolveReference($base, $this, $this->effectivePolicies);
+    }
+
+    private static function resolveReference(
+        #[\SensitiveParameter] self $base,
+        #[\SensitiveParameter] self $reference,
+        HttpUriPolicies $policies,
+    ): self {
+        if (!$base->isAbsolute()) {
+            throw new InvalidArgumentException('URI resolution requires an absolute HTTP URI base.');
+        }
+
+        try {
+            $native = $base->uri->resolve($reference->value());
+        } catch (\Uri\InvalidUriException) {
+            // Native exception frames may contain the reference; do not chain them.
+            throw new InvalidArgumentException('Invalid resolved HTTP URI.');
+        }
+
+        $port = self::extractRawPort($native->toRawString());
+
+        if (!self::portMatches($port, $native->getPort())) {
+            throw new InvalidArgumentException('Resolved URI port representation mismatch.');
+        }
+
+        $raw = RawComponents::fromNative($native, $port);
+
+        // Resolution chooses an entire authority, not independently mixed fields.
+        // Compare inherited raw fields as well as checking the native-derived port.
+        $authority    = $reference->host() !== null ? $reference : $base;
+        $inheritsPath = $reference->scheme() === null && $reference->host() === null
+            && $reference->path() === '';
+        $query        = $inheritsPath && $reference->query() === null
+            ? $base->query()
+            : $reference->query();
+
+        if ($raw->scheme !== ($reference->scheme() ?? $base->scheme())
+            || $raw->userInfo !== $authority->userInfo()
+            || $raw->host !== $authority->host()
+            || $raw->port !== $authority->rawPort()
+            || ($inheritsPath && $raw->path !== $base->path())
+            || $raw->query !== $query
+            || $raw->fragment !== $reference->fragment()) {
+            throw new InvalidArgumentException('Resolved URI component representation mismatch.');
+        }
+
+        // The native algorithm owns path merging and literal dot removal.
+        // Validate its exact raw tuple before applying any maintained policies.
+        $validated = self::validateComponents($raw);
+
+        return self::finish($validated, $raw, $raw, $policies);
+    }
+
     private function rawComponents(): RawComponents {
         return RawComponents::fromNative($this->uri, $this->rawPort);
     }
