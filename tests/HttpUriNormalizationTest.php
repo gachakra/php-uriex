@@ -97,6 +97,17 @@ final class HttpUriNormalizationTest extends TestCase {
         self::assertSame('a/..', HttpUri::parse('a/..')->normalize()->value());
     }
 
+    public function testNormalizationAndResolutionNeedNotCommute(): void {
+        $base = HttpUri::parse('https://example.com/a/b');
+        $ref  = HttpUri::parse('%2e/../x');
+
+        // A literal parent removes the still-encoded segment before normalization.
+        self::assertSame('https://example.com/a/x', $base->resolve($ref)->normalize()->value());
+
+        // Normalizing first exposes a literal dot, so the parent removes a different segment.
+        self::assertSame('https://example.com/x', $base->resolve($ref->normalize())->value());
+    }
+
     public function testRejectsNormalizedPathThatWouldBecomeAuthority(): void {
         $this->expectException(InvalidArgumentException::class);
 
