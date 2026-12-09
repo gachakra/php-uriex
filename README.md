@@ -8,42 +8,208 @@ UriEx stands for **URI Extension**, enabling flexible, explicit, and expressive 
 
 Immutable URI objects, component-level operations, and structured composition for PHP >= 8.5.
 
-This project is under active development and has not yet been released. The initial `HttpUri` API is available; component selection, comparison, and composition are not yet implemented.
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\HttpUriComposition;
+use Notonza\PhpUriEx\UriSlash;
+
+$uri = HttpUri::parse('https://reader@example.com:8443/products/?page=2#details');
+
+$uri->value();
+// 'https://reader@example.com:8443/products/?page=2#details'
+
+$uri->as(HttpUriComposition::Origin)->value();
+// 'https://example.com:8443'
+
+$uri->as(HttpUriComposition::Authority)->value();
+// '//reader@example.com:8443'
+
+$uri->as(HttpUriComposition::Path_Query)->value();
+// '/products/?page=2'
+
+$uri->as(HttpUriComposition::WithoutFragment)->value();
+// 'https://reader@example.com:8443/products/?page=2'
+
+$uri->value(without: UriSlash::Trailing);
+// 'https://reader@example.com:8443/products?page=2#details'
+```
+
+```mermaid
+flowchart TB
+    subgraph One["One URI"]
+        direction LR
+        S["Scheme<br/>https"] ~~~ U["UserInfo<br/>reader"] ~~~ H["Host<br/>example.com"] ~~~ P["Port<br/>8443"] ~~~ A["Path<br/>/products/"] ~~~ Q["Query<br/>page=2"] ~~~ F["Fragment<br/>details"]
+    end
+    subgraph Many["Multiple compositions"]
+        direction LR
+        O["Origin<br/>Scheme + Host + Port<br/>https://example.com:8443"]
+        B["Authority<br/>UserInfo + Host + Port<br/>//reader@example.com:8443"]
+        C["Path_Query<br/>Path + Query<br/>/products/?page=2"]
+        O ~~~ B ~~~ C
+    end
+    One --> Many
+
+    classDef endpoint fill:#0d948818,stroke:#0d9488
+    classDef path fill:#3b82f618,stroke:#3b82f6
+    classDef query fill:#b7791f18,stroke:#b7791f
+    classDef fragment fill:#9333ea18,stroke:#9333ea
+    class S,U,H,P,O,B endpoint
+    class A path
+    class Q,C query
+    class F fragment
+```
+
+The original URI remains unchanged. A single structured reference can serve different purposes without manually assembling its delimiters. Userinfo is included here to illustrate the component model, not as a recommendation for HTTP request URIs.
+
+## Beyond parsing
+
+PHP provides native URI support. UriEx builds on PHP's native RFC 3986 URI implementation rather than replacing it.
+
+Treat a URI as a structured reference, not merely a string to manipulate. Preserve component spelling and presence by default, select what matters to the application, and make intentional changes explicit.
+
+UriEx distinguishes inspection, composition, replacement, transformation, behavioral policies, representation, normalization, resolution and comparison. A valid URI composition is not the same thing as a string representation for display, and neither guarantees that two references identify the same resource.
+
+## Installation
+
+Requires PHP 8.5 or later within Composer's `^8.5` constraint and the URI extension (`ext-uri`).
+
+```sh
+composer require notonza/php-uriex
+```
 
 ## HttpUri
 
-An immutable value object for HTTP and HTTPS URLs and relative URI references in an HTTP context. It composes PHP's native `Uri\Rfc3986\Uri` parser without resolving relative references or normalizing the original string.
+An immutable value object for HTTP and HTTPS URIs and relative URI references in an HTTP context. Parsing preserves current raw spelling by default; resolution and normalization are explicit operations.
 
 ```php
 use Notonza\PhpUriEx\HttpUri;
 
-$uri = HttpUri::parse('https://example.com/orders/?page=2#top');
+$uri = HttpUri::parse('HTTPS://example.com:00443/products/?');
 
-$uri->value();      // 'https://example.com/orders/?page=2#top'
-(string) $uri;      // 'https://example.com/orders/?page=2#top'
-$uri->scheme();     // 'https'
-$uri->userInfo();   // null
-$uri->host();       // 'example.com'
-$uri->port();       // null
-$uri->path();       // '/orders/'
-$uri->query();      // 'page=2'
-$uri->fragment();   // 'top'
-$uri->isAbsolute(); // true
-
-$reference = HttpUri::parse('/orders?');
-$reference->isAbsolute(); // false
-$reference->query();      // ''
+$uri->scheme();           // 'HTTPS'
+$uri->host();             // 'example.com'
+$uri->rawPort();          // '00443'
+$uri->port();             // 443
+$uri->effectivePort();    // 443
+$uri->path();             // '/products/'
+$uri->query();            // ''
+$uri->hasQuery();         // true
+$uri->hasTrailingSlash(); // true
+$uri->isHttps();          // true
+$uri->isAbsolute();       // true
 ```
 
-Textual accessors return raw components without delimiters; absent optional components return null. The path is a string, including an empty path. The port is an explicitly supplied numeric port, not an inferred default. Both an absent port and an empty port (a colon without digits) return null; `value()` preserves the distinction and any leading zeros. Empty userinfo, queries, and fragments differ from absent ones.
+Absent optional components return null; explicit empty fields remain distinct. The path is always a string. A port field can be absent, empty, or numeric, including an explicitly supplied zero. Relative paths, network-path references, query-only and fragment-only references, and the empty reference are supported.
 
-The factory rejects malformed URI references, non-HTTP(S) schemes, and empty hosts in authorities with `InvalidArgumentException`. Relative paths, network-path references, query-only references, fragment-only references, and the empty reference are supported. This is not a network destination, redirect, or security-policy validator.
+Malformed references and structures outside the HTTP URI model are rejected with `InvalidArgumentException`.
 
-### Behavioral Policies
+## Practical use cases
+
+### Select and compare components
+
+Use named composition patterns to create checked URI values, or select arbitrary raw components with cases and masks.
+
+```php
+use Notonza\PhpUriEx\HttpUriComponent;
+
+$uri->componentsOnly(HttpUriComponent::ORIGIN, HttpUriComponent::Path);
+// ['scheme' => 'HTTPS', 'host' => 'example.com',
+//  'port' => '00443', 'path' => '/products/']
+
+$other = $uri->withQuery('page=3');
+
+$uri->equals($other);                              // false
+$uri->equalsOnly($other, HttpUriComponent::Path);    // true
+$uri->equalsExcept($other, HttpUriComponent::Query); // true
+```
+
+Raw equality includes component presence and raw port spelling. Policies can additionally be compared with `equalsIncludingPolicies()`. A comparison scope is not a claim of resource or HTTP origin equivalence.
+
+See [selection and composition](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-components.md) and [slash representation](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-representation.md).
+
+### Switch endpoints
+
+Change the destination's scheme, host and port together, keeping the path and query.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\HttpUriComponent;
+
+$preview = HttpUri::parse('http://preview.example.com:8080/reports?year=2026');
+$production = HttpUri::parse('https://reports.example.com');
+
+$preview->replaceFrom($production, HttpUriComponent::ORIGIN)->value();
+// 'https://reports.example.com/reports?year=2026'
+```
+
+Selected donor fields include absence: here the donor's absent port removes the preview port. Use `withPath()`, `withQuery()` and other individual replacement methods when only one component changes, or `transform()` to compute a new raw component from its current value.
+
+See [replacement and transformation](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-replacement.md).
+
+### Build URIs
+
+Use reusable mutable construction state to create immutable values. Branch independently with `clone()`.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+
+$builder = HttpUri::builder()
+    ->scheme('https')
+    ->host('library.example.com')
+    ->path('/books');
+
+$first = $builder->clone()->query('page=1')->build();
+$second = $builder->clone()->query('page=2')->build();
+
+$first->value();  // 'https://library.example.com/books?page=1'
+$second->value(); // 'https://library.example.com/books?page=2'
+$builder->build()->value(); // 'https://library.example.com/books'
+```
+
+Construction is validated at `build()`, not after every setter. For application-owned query data, use PHP's standard `http_build_query()` with an explicit encoding convention and separator, as shown in [QueryParameters](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/QueryParameters.php).
+
+See [builder](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-builder.md).
+
+### Resolve references
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+
+$document = HttpUri::parse('https://docs.example.com/manual/chapter/');
+$reference = HttpUri::parse('../images/diagram.svg');
+
+$document->resolve($reference)->value();
+// 'https://docs.example.com/manual/images/diagram.svg'
+
+$reference->resolveAgainst($document)->value();
+// 'https://docs.example.com/manual/images/diagram.svg'
+```
+
+Reference resolution requires an absolute HTTP(S) base and retains the receiver's policies. Absolute and network-path references can change the destination.
+
+See [resolution](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-resolution.md).
+
+### Normalize explicitly
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+
+$uri = HttpUri::parse('HTTPS://Example.COM:00443/a/../%7ebooks');
+
+$uri->normalize()->value();
+// 'https://example.com/~books'
+
+$uri->value();
+// 'HTTPS://Example.COM:00443/a/../%7ebooks'
+```
+
+Normalization follows the documented RFC 3986 and HTTP-specific rules. It preserves rootless dot segments and distinguishes absent and empty query or fragment fields. Normalization and resolution are distinct operations and need not commute.
+
+See [normalization](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-normalization.md).
+
+## Behavioral policies
 
 HttpUri separates what a URI represents from how it behaves.
-
-Policies are retained by each immutable URI instance and govern how subsequent operations are performed.
 
 ```php
 use Notonza\PhpUriEx\HttpUri;
@@ -67,194 +233,57 @@ $reference->value();
 // '../Orders'
 ```
 
-The same component operation can produce different results according to the retained policies, without changing the original URI.
+The same component operation can produce different results according to retained policies, without changing the original URI.
 
-**WhenRelativePathWithHost**
+| Policy | Default | Other choices |
+| --- | --- | --- |
+| `WhenRelativePathWithHost` | `ToAbsolutePreservingDots` | `Throw`, `ToAbsoluteRemovingDots` |
+| `SchemeAndHostCase` | `Preserve` | `LowerCase` |
+| `RepeatedPathSlashes` | `Preserve` | `Collapse` |
 
-Controls how a nonempty rootless path is handled when combined with a nonempty host. Empty paths and already rooted paths are unaffected.
+Policies govern completed values and applicable construction or replacement operations. Transient slash representations do not persist policy settings, and neither case conversion nor slash collapse is general RFC normalization.
 
-| Policy | Resulting path for `../Orders` |
+PHP serialization retains the current raw reference and all effective policies in a versioned scalar payload. The current schema is version 2, independent of the package version. Restoration validates the completed state without applying conversions.
+
+See [behavioral policies and serialization](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-policies.md).
+
+## Scope and security
+
+UriEx handles structural URI values, not network authorization, HTTP request-target suitability, redirect safety or resource identity. Applications must make those decisions separately. Userinfo is preserved as URI data, not interpreted as authentication credentials; see [RFC 9110 §4.2.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4).
+
+Raw accessors, string conversion, serialized data and object dumps can expose sensitive URI data. Do not log or serialize sensitive values to untrusted destinations without an appropriate application policy. Do not unserialize untrusted PHP data.
+
+See [HttpUri contracts](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri.md).
+
+## Roadmap
+
+The first stable release focuses on the HTTP URI core. Component-oriented extensions can then grow independently without making small uses more complex.
+
+| Area | Status |
 | --- | --- |
-| `Throw` | `InvalidArgumentException` |
-| `ToAbsolutePreservingDots` (default) | `/../Orders` |
-| `ToAbsoluteRemovingDots` | `/Orders` |
+| HTTP URI core, policies, selection, composition, replacement, construction, normalization and resolution | Implemented |
+| Inspection and executable application examples | Implemented |
+| Component value objects: path and query | Planned |
+| Host and userinfo value objects | Under consideration |
+| Advanced comparison and structured differences | Planned |
 
-**SchemeAndHostCase**
+The roadmap describes intended areas, not committed signatures, delivery dates or release numbers. See the [development roadmap](https://github.com/gachakra/php-uriex/blob/main/docs/roadmap.md) and [architecture decisions](https://github.com/gachakra/php-uriex/blob/main/docs/adr/README.md).
 
-Controls the actual spelling of the scheme and host.
+## Documentation and examples
 
-| Policy | Result for `HTTPS://Example.COM` |
-| --- | --- |
-| `Preserve` (default) | `HTTPS://Example.COM` |
-| `LowerCase` | `https://example.com` |
+- [Documentation index](https://github.com/gachakra/php-uriex/blob/main/docs/README.md)
+- [Executable examples](https://github.com/gachakra/php-uriex/blob/main/examples/README.md)
 
-Policies do not imply general normalization or reference resolution. Case conversion preserves percent-triplet spelling and leaves unrelated components unchanged. Dot removal handles only literal dot segments when rooting a path.
-
-See [Behavioral Policies](https://github.com/gachakra/php-uriex/blob/develop/docs/http-uri-policies.md) for detailed contracts.
-
-### Equality
-
-URI values and behavioral policies have distinct equality semantics.
-
-```php
-use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\WhenRelativePathWithHost;
-
-$a = HttpUri::parse('../Orders');
-
-$b = $a->withPolicies(
-    WhenRelativePathWithHost::Throw,
-);
-
-$a->equals($b);                  // true
-$a->equalsIncludingPolicies($b); // false
-```
-
-`equals()` compares raw component values and presence, including raw port spelling, independently of policies.
-
-`equalsIncludingPolicies()` additionally compares the effective policy settings.
-
-Neither operation implies normalized resource identity.
-
-### Serialization
-
-PHP serialization preserves the current raw URI reference and all effective behavioral policies, including defaults, in a versioned scalar payload.
-
-```php
-use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\SchemeAndHostCase;
-
-HttpUri::parse('https://example.com:00443/Orders', SchemeAndHostCase::LowerCase)
-    ->__serialize();
-
-// [
-//     'version'  => 1,
-//     'raw'      => 'https://example.com:00443/Orders',
-//     'policies' => [
-//         'WhenRelativePathWithHost' => 'ToAbsolutePreservingDots',
-//         'SchemeAndHostCase'        => 'LowerCase',
-//     ],
-// ]
-```
-
-The schema version is independent of the package version.
-
-Unserialization validates the stored URI and policy settings without applying conversions. Invalid schemas, unsupported versions, and inconsistent policy states are rejected.
-
-Legacy unversioned raw-only payloads remain readable, preserving their exact raw component representations and restoring the fixed historical defaults (`ToAbsolutePreservingDots` and `Preserve`). Unrelated legacy fields are ignored and cannot select policies.
-
-### Userinfo
-
-```php
-$uri = HttpUri::parse('https://user:password@example.com/orders');
-
-$uri->userInfo(); // 'user:password'
-$uri->host();     // 'example.com'
-```
-
-Userinfo is preserved as a URI component, not interpreted as authentication credentials. Its presence does not imply that the reference is suitable for an HTTP request. [RFC 9110 §4.2.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4) prohibits generating userinfo in HTTP message target URIs or field values and recommends rejecting userinfo in untrusted HTTP(S) references before use.
-
-**Sensitive information:** `value()`, `__toString()`, and `userInfo()` return unredacted values. Object dumps and serialized data may also expose the current raw reference. Do not log or dump untrusted or sensitive URLs without applying an appropriate redaction policy; other components, including query parameters, can also contain secrets.
-
-## Development requirements
-
-- PHP 8.5 or later with the URI extension
-- Composer 2
-- PHP extensions required by PHPUnit for development, including DOM, mbstring, XML, and XMLWriter (Composer checks the complete set)
-- Docker with Docker Compose 2.39.3 or later (optional)
-
-## Development with Docker
-
-The PHP and Composer services use the same PHP 8.5 image, including the URI extension and Composer itself. Only the Composer service builds the shared image; the PHP service uses the locally built image without pulling it from a registry. The Composer service installs project dependencies and exits. When starting a stopped or new PHP development service with `docker compose up`, PHP starts only after Composer completes successfully.
+From a local Git checkout with dependencies installed:
 
 ```sh
-docker compose up -d --build --remove-orphans
-docker compose ps -a
+php -d zend.assertions=1 -d assert.exception=1 examples/HttpUri/Composition.php
 ```
 
-The expected state is `composer` exited with code 0 and `php` running. If installation fails while starting a stopped or new PHP service with `up`, PHP will not start. Inspect the Composer output with:
+See [local development](https://github.com/gachakra/php-uriex/blob/main/docs/development/setup.md) for Composer, Docker, tests and troubleshooting. Examples and development documentation are repository resources, not part of the Composer distribution archive.
 
-```sh
-docker compose logs composer
-```
+## License
 
-Do not use `docker compose restart` to revalidate dependencies: it does not enforce the successful-completion condition. To stop PHP and start it again only after a successful Composer installation, use:
-
-```sh
-docker compose stop php
-docker compose up -d --build
-```
-
-Both services bind-mount the project directory, so they share the host's `vendor/` directory with the local IDE. Only the Composer download cache is persisted in a named volume; the Composer home and authentication configuration are not mounted.
-
-Open a shell or run tests:
-
-```sh
-docker compose exec php bash
-docker compose exec php vendor/bin/phpunit
-```
-
-Synchronize dependencies after changing branches or updating the lock file:
-
-```sh
-docker compose run --rm composer
-```
-
-Use the Composer service for explicit dependency management and other Composer commands:
-
-```sh
-docker compose run --rm composer composer update
-docker compose run --rm composer composer validate --strict
-docker compose run --rm composer composer check-platform-reqs
-```
-
-Do not run concurrent dependency installations or run tests while dependencies are being modified. The startup dependency condition does not stop an already-running PHP container during later Composer operations. When the PHP environment changes, rebuild the shared image and apply the new image to the services with `docker compose up -d --build`. To build the image separately, use `docker compose build composer`, followed by `docker compose up -d --no-build` to apply it. The PHP service has no separate build configuration. An actual image change may recreate the PHP container and interrupt active shell sessions.
-
-Build provenance attestations are disabled for this local development image to avoid changes to the OCI index digest caused solely by build metadata during otherwise unchanged cached rebuilds. The explicit `provenance: "disabled=true"` setting also works with the Compose 2.40.3 Bake build path, where `provenance: false` can be omitted from the generated Bake configuration. Docker Compose 2.39.3 or later is required for this workaround: earlier versions such as 2.39.0 accept the provenance setting but do not forward it to Bake. This setting is intended for local development images, not for images published for distribution.
-
-The shared image uses a fixed repository name and includes the Compose project name in its tag (by default, `php-uriex:local-php-uriex`). Compose supplies `COMPOSE_PROJECT_NAME` automatically; no separate environment variable configuration is needed. When working with multiple checkouts or Git worktrees, use a distinct project name for each checkout, for example:
-
-```sh
-docker compose -p php-uriex-worktree-a up -d --build
-docker compose -p php-uriex-worktree-a exec php vendor/bin/phpunit
-```
-
-Use the same project name for all subsequent Compose commands for that checkout. Distinct project names isolate the image tags, containers, networks, and Composer cache volumes. Docker image tags are limited to 128 characters, so the `local-` prefix leaves at most 122 characters for the Compose project name; use `-p` to specify a shorter name if necessary.
-
-On native Linux, files created by the root-running Composer container may be owned by root. If switching to host-side Composer and the generated files are not writable, stop the development service, ensure no Composer operation is running, and restore ownership of the generated files to your local user from the project root:
-
-```sh
-if [ -d vendor ] && [ ! -L vendor ]; then
-    sudo chown -hR -P "$(id -u):$(id -g)" vendor
-fi
-
-# If composer.lock is root-owned:
-if [ -f composer.lock ] && [ ! -L composer.lock ]; then
-    sudo chown -h "$(id -u):$(id -g)" composer.lock
-fi
-```
-
-Only adjust ownership of the generated files that require it. Do not apply these commands to a symlinked `vendor` directory or `composer.lock`; inspect their targets separately and manage ownership according to that location's policy. The Linux `chown` options above also prevent following symlinks within the real `vendor` directory. Docker-based installation may recreate root-owned files; do not change permissions or ownership of the entire checkout.
-
-Stop the environment with `docker compose down`. Add `--volumes` only when you also want to discard the Composer download cache. The host's `vendor/` directory is not part of that volume.
-
-## Development without Docker
-
-Install PHP 8.5 with the required extensions and Composer 2 on the host. On macOS with Homebrew, Composer can be installed with `brew install composer`; see the [Composer download page](https://getcomposer.org/download/) for other platforms.
-
-```sh
-php -v
-php --ri uri
-composer --version
-composer install
-composer check-platform-reqs
-vendor/bin/phpunit
-```
-
-Use either the host or the container for dependency installation, making sure the PHP version and extensions satisfy the project requirements. The first installation without a lock file generates `composer.lock`; once it is tracked, use `composer install` to reproduce the development dependencies.
-
-## Continuous integration
-
-GitHub Actions runs the main test job directly on PHP 8.5 with Composer 2, including Composer validation, platform and PSR-4 checks, and PHPUnit. A separate Docker job checks successful Composer completion, shared dependencies, project-specific image tags, single-service build responsibility, shared image IDs, stable PHP container identity across unchanged rebuilds and subsequent starts, PHPUnit, and that a failed Composer installation blocks PHP startup until dependencies can be installed successfully again.
+MIT
 
 I call it ゆりえ
