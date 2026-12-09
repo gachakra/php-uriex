@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Notonza\PhpUriEx;
 
 use InvalidArgumentException;
+use Notonza\PhpUriEx\Internal\RawComponents;
 use Stringable;
 use Uri\Rfc3986\Uri;
 
@@ -12,9 +13,9 @@ final readonly class HttpUri implements Stringable {
 
     private function __construct(
         #[\SensitiveParameter]
-        private string $raw,
+        private Uri     $uri,
         #[\SensitiveParameter]
-        private Uri    $uri,
+        private ?string $rawPort,
     ) {}
 
     /**
@@ -52,18 +53,30 @@ final readonly class HttpUri implements Stringable {
             throw new InvalidArgumentException('An HTTP URL authority requires a non-empty host.');
         }
 
-        return new self($value, $uri);
+        $rawPort = self::extractRawPort($value);
+
+        if (!self::portMatches($rawPort, $uri->getPort())) {
+            throw new InvalidArgumentException('URI port representation mismatch.');
+        }
+
+        $result = new self($uri, $rawPort);
+
+        if ($result->value() !== $value) {
+            throw new InvalidArgumentException('URI component representation mismatch.');
+        }
+
+        return $result;
     }
 
     /**
-     * Return the original URI reference without normalization.
+     * Render the current raw URI components without normalization.
      *
      * Example:
      * HttpUri::parse('HTTPS://Example.COM:00443/orders?')->value();
      * // 'HTTPS://Example.COM:00443/orders?'
      */
     public function value(): string {
-        return $this->raw;
+        return $this->rawComponents()->render();
     }
 
     /**
@@ -104,6 +117,18 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
+     * Return the raw port spelling, or null if absent.
+     *
+     * Example:
+     * HttpUri::parse('https://example.com:00443')->rawPort(); // '00443'
+     * HttpUri::parse('https://example.com:')->rawPort(); // ''
+     * HttpUri::parse('https://example.com')->rawPort(); // null
+     */
+    public function rawPort(): ?string {
+        return $this->rawPort;
+    }
+
+    /**
      * Return the explicit port as an integer, or null if absent or empty.
      * The original port spelling, including leading zeros, is preserved in value().
      *
@@ -116,6 +141,24 @@ final readonly class HttpUri implements Stringable {
      */
     public function port(): ?int {
         return $this->uri->getPort();
+    }
+
+    /**
+     * Return the explicit numeric port, or the default for an explicit HTTP(S) scheme.
+     * An absent scheme does not imply a default port. An explicit zero is retained.
+     * This is not a network-port range or destination validity check.
+     *
+     * Example:
+     * HttpUri::parse('https://example.com:')->effectivePort(); // 443
+     * HttpUri::parse('http://example.com:0')->effectivePort(); // 0
+     * HttpUri::parse('//example.com')->effectivePort(); // null
+     */
+    public function effectivePort(): ?int {
+        return $this->port() ?? match ($this->uri->getScheme()) {
+            'http'  => 80,
+            'https' => 443,
+            default => null,
+        };
     }
 
     /**
@@ -154,6 +197,50 @@ final readonly class HttpUri implements Stringable {
         return $this->uri->getRawFragment();
     }
 
+    private function rawComponents(): RawComponents {
+        return new RawComponents(
+            $this->scheme(),
+            $this->userInfo(),
+            $this->host(),
+            $this->rawPort(),
+            $this->path(),
+            $this->query(),
+            $this->fragment(),
+        );
+    }
+
+    // Extract only from a reference already accepted by the native parser.
+    // Authority delimiters, userinfo and bracketed IP literals are handled separately.
+    private static function extractRawPort(#[\SensitiveParameter] string $value): ?string {
+        if (preg_match('~\A(?:[A-Za-z][A-Za-z0-9+.-]*:)?//([^/?#]*)~', $value, $authority) !== 1) {
+            return null;
+        }
+
+        $hostPort = $authority[1];
+        $at       = strrpos($hostPort, '@');
+
+        if ($at !== false) {
+            $hostPort = substr($hostPort, $at + 1);
+        }
+
+        if (preg_match('~\A(?:\[[^\]]*\]|[^:]*)(?::([0-9]*))?\z~', $hostPort, $parts, PREG_UNMATCHED_AS_NULL) !== 1) {
+            throw new InvalidArgumentException('Invalid URI authority representation.');
+        }
+
+        return $parts[1] ?? null;
+    }
+
+    private static function portMatches(#[\SensitiveParameter] ?string $rawPort, #[\SensitiveParameter] ?int $numericPort): bool {
+        if ($rawPort === null || $rawPort === '') {
+            return $numericPort === null;
+        }
+
+        // Compare decimal spellings rather than casting potentially overflowing input.
+        $digits = ltrim($rawPort, '0');
+
+        return $numericPort !== null && ($digits === '' ? '0' : $digits) === (string) $numericPort;
+    }
+
     /**
      * Return whether an HTTP(S) scheme is explicitly present.
      *
@@ -167,7 +254,7 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
-     * Return the original URI reference as a string.
+     * Return the current raw URI reference as a string.
      *
      * Example:
      * (string) HttpUri::parse('https://example.com/orders?'); // 'https://example.com/orders?'
@@ -177,7 +264,7 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
-     * Serialize only the original reference; the parsed URI is derived state.
+     * Serialize only the current raw reference, not the native URI object.
      * The serialized value may contain sensitive information and is not redacted.
      *
      * Example:
@@ -187,7 +274,7 @@ final readonly class HttpUri implements Stringable {
      * @return array{raw: string}
      */
     public function __serialize(): array {
-        return ['raw' => $this->raw];
+        return ['raw' => $this->value()];
     }
 
     /**
@@ -209,7 +296,7 @@ final readonly class HttpUri implements Stringable {
 
         $uri = self::parse($data['raw']);
 
-        $this->raw = $uri->raw;
-        $this->uri = $uri->uri;
+        $this->uri     = $uri->uri;
+        $this->rawPort = $uri->rawPort;
     }
 }
