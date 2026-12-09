@@ -59,7 +59,8 @@
     "authors": [
         {
             "name": "Kangin Kim",
-            "email": "gachakra.kangin@notonza.dev"
+            "email": "gachakra.kangin@notonza.dev",
+            "homepage": "https://notonza.dev"
         }
     ]
 }
