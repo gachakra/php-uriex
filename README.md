@@ -66,6 +66,8 @@ flowchart TB
     style C font-size:17px
 ```
 
+<br>
+
 ```php
 use Notonza\PhpUriEx\HttpUri;
 use Notonza\PhpUriEx\HttpUriComposition;
