@@ -246,6 +246,7 @@ final readonly class HttpUri implements Stringable {
     /**
      * Select the union of the supplied component cases and masks.
      * Unselected keys are omitted. No arguments select nothing.
+     * Non-strict PHP callers may coerce scalar arguments to integer masks before validation.
      *
      * Example:
      * HttpUri::parse('/orders?')->componentsOnly(HttpUriComponent::Path, HttpUriComponent::Query);
@@ -261,6 +262,7 @@ final readonly class HttpUri implements Stringable {
     /**
      * Select all components except the union of the supplied cases and masks.
      * No arguments select all components.
+     * Non-strict PHP callers may coerce scalar arguments to integer masks before validation.
      *
      * Example:
      * HttpUri::parse('/orders?')->componentsExcept(HttpUriComponent::ALL); // []
@@ -550,6 +552,7 @@ final readonly class HttpUri implements Stringable {
     /**
      * Compare exactly the raw components selected by the supplied cases and masks.
      * Policies are not compared. An empty comparison scope is true.
+     * Non-strict PHP callers may coerce scalar arguments to integer masks before validation.
      *
      * Example:
      * HttpUri::parse('/orders?x=1')->equalsOnly(HttpUri::parse('/orders?x=2'), HttpUriComponent::Path); // true
@@ -569,6 +572,7 @@ final readonly class HttpUri implements Stringable {
     /**
      * Compare all raw components except the supplied cases and masks.
      * Policies are not compared. With no exclusions, this agrees with equals().
+     * Non-strict PHP callers may coerce scalar arguments to integer masks before validation.
      *
      * Example:
      * HttpUri::parse('/orders?x=1')->equalsExcept(HttpUri::parse('/orders?x=2'), HttpUriComponent::Query); // true

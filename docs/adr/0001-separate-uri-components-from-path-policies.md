@@ -284,6 +284,8 @@ public function equalsExcept(HttpUri $other, HttpUriComponent|int ...$components
 
 The single accessor accepts only the HTTP-specific enum. The variadic APIs accept those cases and integer masks, and combine all arguments by bitwise OR. Every integer argument must be nonnegative and contain only defined bits; reject invalid masks with InvalidArgumentException even when another argument already selects ALL. Duplicates, overlapping masks and argument order have no effect. No enum-library dependency or generic component-selection engine is introduced.
 
+The variadic union uses PHP's native parameter typing. For direct calls from a strict-typing file, non-integer scalars are rejected with TypeError. In coercive callers, PHP may convert scalar arguments to int before entering the method, and validation applies to the resulting integer mask. For example, false can become NONE, making equalsOnly() a vacuous comparison. This does not relax strict raw-component equality or mask-bit validation. Retain the native enum/int union; use strict typing at the call site and validate untyped external input before using it as a selection mask.
+
 | Selection argument | Only | Except |
 | --- | --- | --- |
 | no arguments or NONE | no components | all components |
