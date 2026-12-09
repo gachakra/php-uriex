@@ -13,7 +13,7 @@ Immutable URI objects, component-level operations, and structured composition fo
 config:
   flowchart:
     nodeSpacing: 4
-    rankSpacing: 6
+    rankSpacing: 2
     padding: 2
     diagramPadding: 0
     subGraphTitleMargin:
@@ -41,13 +41,13 @@ flowchart TB
     end
     One --> Many
 
-    classDef scheme fill:#64748b18,stroke:#64748b,font-size:13px,stroke-width:1px
-    classDef userinfo fill:#be185d18,stroke:#be185d,font-size:13px,stroke-width:1px
-    classDef host fill:#0d948818,stroke:#0d9488,font-size:13px,stroke-width:1px
-    classDef port fill:#0891b218,stroke:#0891b2,font-size:13px,stroke-width:1px
-    classDef path fill:#2563eb18,stroke:#2563eb,font-size:13px,stroke-width:1px
-    classDef query fill:#b7791f18,stroke:#b7791f,font-size:13px,stroke-width:1px
-    classDef fragment fill:#9333ea18,stroke:#9333ea,font-size:13px,stroke-width:1px
+    classDef scheme fill:#64748b18,stroke:#64748b,font-size:16px,stroke-width:1px
+    classDef userinfo fill:#be185d18,stroke:#be185d,font-size:16px,stroke-width:1px
+    classDef host fill:#0d948818,stroke:#0d9488,font-size:16px,stroke-width:1px
+    classDef port fill:#0891b218,stroke:#0891b2,font-size:16px,stroke-width:1px
+    classDef path fill:#2563eb18,stroke:#2563eb,font-size:16px,stroke-width:1px
+    classDef query fill:#b7791f18,stroke:#b7791f,font-size:16px,stroke-width:1px
+    classDef fragment fill:#9333ea18,stroke:#9333ea,font-size:16px,stroke-width:1px
     class S scheme
     class U userinfo
     class H,O,B host
@@ -59,9 +59,9 @@ flowchart TB
     style One font-size:20px,font-weight:600,fill:transparent,stroke:#64748b
     style Many font-size:20px,font-weight:600,fill:transparent,stroke:#64748b
     style Parts fill:transparent,stroke:transparent
-    style O font-size:15px
-    style B font-size:15px
-    style C font-size:15px
+    style O font-size:16px
+    style B font-size:16px
+    style C font-size:16px
 ```
 
 ```php
