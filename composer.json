@@ -22,12 +22,7 @@
     "autoload": {
         "psr-4": {
             "Notonza\\PhpUriEx\\": "src/"
-        },
-        "exclude-from-classmap": [
-            "/src/Url.php",
-            "/src/UrlEntity.php",
-            "/src/UrlObject.php"
-        ]
+        }
     },
     "autoload-dev": {
         "psr-4": {

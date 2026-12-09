@@ -1,12 +1,10 @@
 name: Tests
 
-# Temporary quality gates for the initial main skeleton. Replace this
-# workflow with the full develop validation when releasing library code.
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,12 +24,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Require the unreleased library skeleton
-        run: bash .github/scripts/verify-bootstrap-skeleton.sh
-
-      - name: Test bootstrap skeleton guard
-        run: python3 -B .github/scripts/test-bootstrap-skeleton.py
-
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
@@ -43,33 +35,168 @@ jobs:
       - name: Check URI extension
         run: php --ri uri
 
-      - name: Resolve and validate skeleton dependencies
+      - name: Validate Composer configuration
+        run: composer validate --strict
+
+      - name: Audit locked dependencies
+        run: composer --no-plugins --no-scripts audit --locked
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Check platform requirements and PSR-4 autoloading
         run: |
-          composer --no-plugins --no-scripts install --no-interaction --prefer-dist --no-progress
-          composer validate --strict
-          composer --no-plugins --no-scripts audit --locked
           composer check-platform-reqs
           composer dump-autoload --optimize --strict-psr
 
-      - name: Run native URI bootstrap smoke test
-        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php .github/scripts/BootstrapSmokeTest.php
+      - name: Run tests
+        run: vendor/bin/phpunit
 
-      - name: Verify distribution archives
+      - name: Run executable examples
         run: |
-          git archive --format=tar HEAD > "$RUNNER_TEMP/bootstrap-git.tar"
-          composer --no-plugins --no-scripts archive --format=tar --dir="$RUNNER_TEMP" --file=bootstrap-composer
+          for example in examples/HttpUri/*.php; do
+            php -d zend.assertions=1 -d assert.exception=1 "$example"
+          done
+
+      - name: Verify explicit query separator under alternate PHP configuration
+        run: php -d zend.assertions=1 -d assert.exception=1 -d 'arg_separator.output=&amp;' examples/HttpUri/QueryParameters.php
+
+      - name: Run tests on the minimum supported PHP patch
+        run: |
+          docker run --rm --pull=always --network none --read-only --tmpfs /tmp \
+            -v "$GITHUB_WORKSPACE:/workspace:ro" -w /workspace php:8.5.0-cli \
+            sh -ec 'php -r '\''if (PHP_VERSION !== "8.5.0" || !extension_loaded("uri")) { exit(1); }'\''; php -v; php vendor/bin/phpunit --do-not-record-test-run-history --cache-directory /tmp/phpunit-cache --display-phpunit-deprecations'
+
+      - name: Verify distribution archive
+        run: |
+          git ls-files --error-unmatch composer.lock > /dev/null
+          if git check-ignore --no-index --quiet composer.lock; then
+            echo 'composer.lock must remain tracked and not ignored'
+            exit 1
+          fi
+          git archive --format=tar HEAD > "$RUNNER_TEMP/package.tar"
           {
             git ls-files -- src
             printf '%s\n' composer.json LICENSE README.md
-          } | LC_ALL=C sort > "$RUNNER_TEMP/bootstrap-expected.txt"
-          for kind in git composer; do
-            tar -tf "$RUNNER_TEMP/bootstrap-$kind.tar" | sed '/\/$/d; s|^\./||' |
-              LC_ALL=C sort > "$RUNNER_TEMP/bootstrap-$kind.txt"
-            diff -u "$RUNNER_TEMP/bootstrap-expected.txt" "$RUNNER_TEMP/bootstrap-$kind.txt"
-            mkdir "$RUNNER_TEMP/bootstrap-$kind"
-            tar -xf "$RUNNER_TEMP/bootstrap-$kind.tar" -C "$RUNNER_TEMP/bootstrap-$kind"
+          } | LC_ALL=C sort > "$RUNNER_TEMP/expected-files.txt"
+          tar -tf "$RUNNER_TEMP/package.tar" | sed '/\/$/d' |
+            LC_ALL=C sort > "$RUNNER_TEMP/archive-files.txt"
+          diff -u "$RUNNER_TEMP/expected-files.txt" "$RUNNER_TEMP/archive-files.txt"
+
+      - name: Verify Composer archive after tests
+        run: |
+          composer archive --format=tar --dir="$RUNNER_TEMP" --file=composer-package
+          tar -tf "$RUNNER_TEMP/composer-package.tar" | sed '/\/$/d; s|^\./||' |
+            LC_ALL=C sort > "$RUNNER_TEMP/composer-archive-files.txt"
+          diff -u "$RUNNER_TEMP/expected-files.txt" "$RUNNER_TEMP/composer-archive-files.txt"
+          mkdir "$RUNNER_TEMP/git-export" "$RUNNER_TEMP/composer-export"
+          tar -xf "$RUNNER_TEMP/package.tar" -C "$RUNNER_TEMP/git-export"
+          tar -xf "$RUNNER_TEMP/composer-package.tar" -C "$RUNNER_TEMP/composer-export"
+          diff -qr "$RUNNER_TEMP/git-export" "$RUNNER_TEMP/composer-export"
+
+      - name: Verify archive exclusions with synthetic local files
+        run: |
+          fixture=$(mktemp -d "$RUNNER_TEMP/archive-fixture.XXXXXX")
+          trap 'rm -rf "$fixture"' EXIT
+          git checkout-index --all --prefix="$fixture/"
+          git -C "$fixture" init --quiet
+          git -C "$fixture" add --force --all
+          git -C "$fixture" -c user.name='Archive fixture' \
+            -c user.email=archive@example.invalid -c commit.gpgsign=false \
+            commit --quiet -m 'Clean archive fixture'
+
+          # Use only synthetic data in an isolated copy, never real local credentials.
+          for path in \
+            .env .env.local auth.json docs/private/notes.md \
+            .idea/workspace.xml .vscode/settings.json .DS_Store Thumbs.db \
+            vendor/fixture.php composer.phar .phpunit.cache/result \
+            .phpunit.result.cache coverage/index.html php_errors.log error_log \
+            docker/php/.env local-notes.txt .local-metadata .review-config/notes.txt \
+            src/.env src/.env.local src/auth.json src/.idea/workspace.xml \
+            src/error_log src/fixture.log src/.DS_Store; do
+            test ! -e "$fixture/$path"
+            mkdir -p "$(dirname "$fixture/$path")"
+            printf '{}\n' > "$fixture/$path"
           done
-          diff -qr "$RUNNER_TEMP/bootstrap-git" "$RUNNER_TEMP/bootstrap-composer"
+
+          # Verify the ignore rules before deliberately overriding them.
+          for path in .env .env.local auth.json docs/private/notes.md \
+            .idea/workspace.xml .vscode/settings.json .DS_Store Thumbs.db \
+            vendor/fixture.php composer.phar .phpunit.cache/result \
+            .phpunit.result.cache coverage/index.html php_errors.log error_log \
+            docker/php/.env src/.env src/auth.json src/.idea/workspace.xml \
+            src/error_log src/.DS_Store; do
+            git -C "$fixture" check-ignore --no-index --quiet "$path"
+          done
+          for path in composer.lock composer.json LICENSE README.md src/.gitkeep src/HttpUri.php; do
+            if git -C "$fixture" check-ignore --no-index --quiet "$path"; then
+              echo "Unexpected ignored public or development file: $path"
+              exit 1
+            fi
+          done
+
+          # Force-track the fixtures in a separate index to exercise Git Archive
+          # even when local files were accidentally staged despite .gitignore.
+          git -C "$fixture" add --force --all
+          tree=$(git -C "$fixture" write-tree)
+          git -C "$fixture" archive --format=tar "$tree" > "$RUNNER_TEMP/fixture-git.tar"
+          tar -tf "$RUNNER_TEMP/fixture-git.tar" | sed '/\/$/d' |
+            LC_ALL=C sort > "$RUNNER_TEMP/fixture-git-files.txt"
+          diff -u "$RUNNER_TEMP/expected-files.txt" "$RUNNER_TEMP/fixture-git-files.txt"
+
+          # Test Composer's own exclusions independently, before adding arbitrary
+          # local files inside the allowed source directory.
+          printf '{}\n' > "$fixture/untracked-local.txt"
+          printf '{}\n' > "$fixture/.env.untracked"
+          printf '{}\n' > "$fixture/.untracked-metadata"
+          mkdir "$fixture/.untracked-config"
+          printf '{}\n' > "$fixture/.untracked-config/notes.txt"
+          (
+            cd "$fixture"
+            COMPOSER_ROOT_VERSION=dev-main composer --no-plugins --no-scripts archive \
+              --format=tar --dir="$RUNNER_TEMP" --file=fixture-composer
+          )
+          tar -tf "$RUNNER_TEMP/fixture-composer.tar" | sed '/\/$/d; s|^\./||' |
+            LC_ALL=C sort > "$RUNNER_TEMP/fixture-composer-files.txt"
+          diff -u "$RUNNER_TEMP/expected-files.txt" "$RUNNER_TEMP/fixture-composer-files.txt"
+
+          # Arbitrary ignored and untracked source files are not constrained by
+          # Composer's path filters. The supported helper packages a commit instead.
+          for path in src/local-tool.php src/local-ignored.txt src/local-staged.php; do
+            test ! -e "$fixture/$path"
+            printf 'synthetic local file\n' > "$fixture/$path"
+          done
+          printf '/src/local-ignored.txt\n' >> "$fixture/.git/info/exclude"
+          git -C "$fixture" check-ignore --quiet src/local-ignored.txt
+          if git -C "$fixture" check-ignore --quiet src/local-tool.php; then
+            echo 'Expected the local tool fixture to be unignored'
+            exit 1
+          fi
+          test -z "$(git -C "$fixture" ls-files -- src/local-tool.php src/local-ignored.txt)"
+          printf '\nSynthetic working-tree edit.\n' >> "$fixture/README.md"
+          git -C "$fixture" add -- README.md src/local-staged.php
+          printf '\nSynthetic unstaged edit.\n' >> "$fixture/README.md"
+
+          mkdir "$RUNNER_TEMP/fixture-release" "$RUNNER_TEMP/fixture-expected" "$RUNNER_TEMP/fixture-actual"
+          (
+            cd "$fixture"
+            bash "$GITHUB_WORKSPACE/.github/scripts/create-composer-archive.sh" \
+              HEAD "$RUNNER_TEMP/fixture-release"
+          )
+          tar -tf "$RUNNER_TEMP/fixture-release/composer-package.tar" | sed '/\/$/d; s|^\./||' |
+            LC_ALL=C sort > "$RUNNER_TEMP/fixture-release-files.txt"
+          diff -u "$RUNNER_TEMP/expected-files.txt" "$RUNNER_TEMP/fixture-release-files.txt"
+          git archive --format=tar HEAD | tar -xf - -C "$RUNNER_TEMP/fixture-expected"
+          tar -xf "$RUNNER_TEMP/fixture-release/composer-package.tar" -C "$RUNNER_TEMP/fixture-actual"
+          diff -qr "$RUNNER_TEMP/fixture-expected" "$RUNNER_TEMP/fixture-actual"
+
+      - name: Verify commit-based Composer package
+        run: |
+          mkdir "$RUNNER_TEMP/release-archive"
+          bash .github/scripts/create-composer-archive.sh HEAD "$RUNNER_TEMP/release-archive"
+
+      - name: Verify concurrent archive publication
+        run: bash .github/scripts/test-composer-archive-publication.sh
 
   docker:
     name: Docker development environment
@@ -81,26 +208,98 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Require the unreleased library skeleton
-        run: bash .github/scripts/verify-bootstrap-skeleton.sh
-
       - name: Validate Compose configuration
         run: docker compose config --quiet
 
-      - name: Start current main development environment
+      - name: Verify single image build responsibility
+        run: |
+          docker compose config --format json | jq -e '
+            (.services.php | has("build") | not) and
+            (.services.php.pull_policy == "never") and
+            (.services.composer | has("build")) and
+            (.services.php.image == .services.composer.image)
+          '
+
+      - name: Check image isolation between Compose projects
+        run: |
+          test "$(docker compose -p php-uriex-worktree-a config --images | sort -u)" = "php-uriex:local-php-uriex-worktree-a"
+          test "$(docker compose -p php-uriex-worktree-b config --images | sort -u)" = "php-uriex:local-php-uriex-worktree-b"
+          test "$(docker compose -p worktree- config --images | sort -u)" = "php-uriex:local-worktree-"
+
+      - name: Start development environment
         run: docker compose up -d --build --remove-orphans
 
-      - name: Verify PHP and resolve dependencies in the container
-        run: |
-          docker compose exec -T php php --ri uri
-          docker compose exec -T php composer --no-plugins --no-scripts install --no-interaction --prefer-dist --no-progress
-          docker compose exec -T php composer validate --strict
-          docker compose exec -T php composer --no-plugins --no-scripts audit --locked
-          docker compose exec -T php composer check-platform-reqs
-          docker compose exec -T php composer dump-autoload --optimize --strict-psr
+      - name: Verify image build with a trailing hyphen in the project name
+        run: docker compose -p worktree- build composer
 
-      - name: Run native URI bootstrap smoke test in Docker
-        run: docker compose exec -T php vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php .github/scripts/BootstrapSmokeTest.php
+      - name: Check Composer completion and shared vendor
+        run: |
+          docker compose ps -a
+          composer_id=$(docker compose ps -a -q composer)
+          test -n "$composer_id"
+          test "$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$composer_id")" = "exited 0"
+          test -f vendor/autoload.php
+          docker compose exec -T php test -f vendor/autoload.php
+
+      - name: Check platform requirements and run tests
+        run: |
+          docker compose run --rm -T composer composer check-platform-reqs
+          docker compose exec -T php vendor/bin/phpunit
+
+      - name: Verify shared image and stable PHP container
+        run: |
+          composer_id=$(docker compose ps -a -q composer)
+          php_id=$(docker compose ps -q php)
+          test -n "$composer_id"
+          test -n "$php_id"
+          image_id=$(docker inspect --format '{{.Image}}' "$php_id")
+          test "$image_id" = "$(docker inspect --format '{{.Image}}' "$composer_id")"
+
+          docker compose up -d --no-build
+          test "$php_id" = "$(docker compose ps -q php)"
+
+          docker compose build composer
+          image=$(docker compose config --images | sort -u)
+          test "$image_id" = "$(docker image inspect --format '{{.Id}}' "$image")"
+          docker compose up -d --no-build
+          test "$php_id" = "$(docker compose ps -q php)"
+          test "$image_id" = "$(docker inspect --format '{{.Image}}' "$(docker compose ps -a -q composer)")"
+
+      - name: Verify failed Composer installation blocks PHP startup
+        run: |
+          docker compose stop php
+
+          backup=$(mktemp)
+          cp composer.json "$backup"
+          restore_composer_json() {
+            cp "$backup" composer.json
+            rm -f "$backup"
+          }
+          trap restore_composer_json EXIT
+
+          printf '{invalid json\n' > composer.json
+          if docker compose up -d --build; then
+            echo "Expected Compose startup to fail"
+            exit 1
+          fi
+
+          composer_id=$(docker compose ps -a -q composer)
+          php_id=$(docker compose ps -a -q php)
+          test -n "$composer_id"
+          test -n "$php_id"
+          test "$(docker inspect --format '{{.State.Status}}' "$composer_id")" = "exited"
+          test "$(docker inspect --format '{{.State.ExitCode}}' "$composer_id")" -ne 0
+          test "$(docker inspect --format '{{.State.Running}}' "$php_id")" = "false"
+
+          restore_composer_json
+          trap - EXIT
+          docker compose up -d --build
+          test "$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$(docker compose ps -a -q composer)")" = "exited 0"
+          docker compose exec -T php vendor/bin/phpunit
+
+      - name: Show development container logs
+        if: failure()
+        run: docker compose logs --no-color php composer
 
       - name: Stop development environment
         if: always()
