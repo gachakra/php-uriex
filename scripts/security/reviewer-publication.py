@@ -153,7 +153,7 @@ def api(endpoint, method="GET", payload=None, *, compare=False, missing=False):
 def comparison(pr_number):
     pr = api(API + "/pulls/" + pr_number)
     require(str(pr["number"]) == pr_number and pr["base"]["repo"]["full_name"] == REPOSITORY)
-    require(pr["state"] == "open")
+    require(pr["state"] in ("open", "closed"))
     require(type(pr["draft"]) is bool)
     require(pr["auto_merge"] is None or isinstance(pr["auto_merge"], dict))
     head = sha(pr["head"]["sha"])
@@ -328,6 +328,8 @@ def publish_review(req):
     current, facts = comparison(pr)
     reviewed, note = review_scope(req, current)
     event = req["review_event"]
+    if event != "COMMENT":
+        require(facts["state"] == "open")
     if event != "COMMENT" or req["comments"]:
         require(not facts["draft"])
     if event == "APPROVE":
@@ -336,6 +338,8 @@ def publish_review(req):
     # Recheck after comparison work, immediately before mutation.
     before, latest = comparison(pr)
     require(before == current)
+    if event != "COMMENT":
+        require(latest["state"] == "open")
     if event != "COMMENT" or req["comments"]:
         require(not latest["draft"])
     if event == "APPROVE":
@@ -353,7 +357,10 @@ def publish_review(req):
                 RecursionError, subprocess.SubprocessError):
             raise PublicationBlocked("Review was posted, but inline comments could not be verified. Inspect the original review; do not retry automatically.") from None
     after, facts_after = comparison(pr)
-    if after != before or ((event != "COMMENT" or req["comments"]) and facts_after["draft"]) or (event == "APPROVE" and facts_after["auto_merge"] is not None):
+    if (after != before
+            or (event != "COMMENT" and facts_after["state"] != "open")
+            or ((event != "COMMENT" or req["comments"]) and facts_after["draft"])
+            or (event == "APPROVE" and facts_after["auto_merge"] is not None)):
         raise PublicationBlocked("Review was posted, but the target changed. Do not treat it as current or retry automatically.")
     report_url(url)
 

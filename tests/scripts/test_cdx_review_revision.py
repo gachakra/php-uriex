@@ -58,7 +58,7 @@ class ReviewRevisionTests(unittest.TestCase):
     def test_all_verdicts_are_bound_and_verified(self):
         for event in reviewer.STATES:
             with self.subTest(event=event):
-                facts = {"draft": False, "auto_merge": None}
+                facts = {"state": "open", "draft": False, "auto_merge": None}
 
                 def fake_api(endpoint, method="GET", payload=None, **kwargs):
                     self.assertEqual(method, "POST")
@@ -79,12 +79,12 @@ class ReviewRevisionTests(unittest.TestCase):
 
     def test_formal_and_inline_reject_stale_base_head_merge_or_draft(self):
         for actual, facts in (
-            ((NEWER, "develop", BASE, MERGE), {"draft": False, "auto_merge": None}),
-            ((HEAD, "main", BASE, MERGE), {"draft": False, "auto_merge": None}),
-            ((HEAD, "develop", NEWER, MERGE), {"draft": False, "auto_merge": None}),
-            ((HEAD, "develop", BASE, NEWER), {"draft": False, "auto_merge": None}),
-            (CURRENT, {"draft": True, "auto_merge": None}),
-            (CURRENT, {"draft": False, "auto_merge": {"enabled": True}}),
+            ((NEWER, "develop", BASE, MERGE), {"state": "open", "draft": False, "auto_merge": None}),
+            ((HEAD, "main", BASE, MERGE), {"state": "open", "draft": False, "auto_merge": None}),
+            ((HEAD, "develop", NEWER, MERGE), {"state": "open", "draft": False, "auto_merge": None}),
+            ((HEAD, "develop", BASE, NEWER), {"state": "open", "draft": False, "auto_merge": None}),
+            (CURRENT, {"state": "open", "draft": True, "auto_merge": None}),
+            (CURRENT, {"state": "open", "draft": False, "auto_merge": {"enabled": True}}),
         ):
             with self.subTest(actual=actual), \
                  patch.object(reviewer, "comparison", return_value=(actual, facts)), \
@@ -93,7 +93,7 @@ class ReviewRevisionTests(unittest.TestCase):
                 with self.assertRaises(reviewer.PublicationBlocked):
                     reviewer.publish_review(request("APPROVE"))
                 api.assert_not_called()
-        with patch.object(reviewer, "comparison", return_value=(CURRENT, {"draft": True, "auto_merge": None})), \
+        with patch.object(reviewer, "comparison", return_value=(CURRENT, {"state": "open", "draft": True, "auto_merge": None})), \
              patch.object(reviewer, "merge_base", return_value=MERGE), \
              patch.object(reviewer, "api") as api:
             with self.assertRaises(reviewer.PublicationBlocked):
@@ -142,7 +142,7 @@ class ReviewRevisionTests(unittest.TestCase):
             {"path": "src/Example.php", "body": "Second", "line": 11, "side": "LEFT",
              "start_line": 9, "start_side": "LEFT"},
         ]
-        facts = {"draft": False, "auto_merge": None}
+        facts = {"state": "open", "draft": False, "auto_merge": None}
         endpoint = reviewer.API + "/pulls/42/reviews"
         listing_endpoint = endpoint + "/123/comments?per_page=100"
         detail_endpoint = reviewer.API + "/pulls/comments/"
@@ -206,20 +206,109 @@ class ReviewRevisionTests(unittest.TestCase):
                     self.assertEqual(sum(c.args[1:2] == ("POST",) for c in api.call_args_list), 1)
                     posted.assert_called_once()
 
+    def test_comment_allows_closed_and_merged_prs_and_state_only_transition(self):
+        open_facts = {"state": "open", "draft": False, "auto_merge": None, "merged": False}
+        for merged in (False, True):
+            closed_facts = dict(open_facts, state="closed", merged=merged)
+            for states in ((closed_facts, closed_facts, closed_facts),
+                           (open_facts, closed_facts, closed_facts),
+                           (open_facts, open_facts, closed_facts)):
+                for inline in (False, True):
+                    comments = ([{"path": "src/Example.php", "body": "Finding",
+                                  "line": 7, "side": "RIGHT"}] if inline else [])
+
+                    def fake_api(endpoint, method, payload):
+                        self.assertEqual(method, "POST")
+                        self.assertEqual(payload["event"], "COMMENT")
+                        self.assertEqual(payload["commit_id"], HEAD)
+                        return {"id": 123, "user": BOT, "state": "COMMENTED",
+                                "commit_id": HEAD, "body": payload["body"], "html_url": REVIEW_URL}
+
+                    with self.subTest(merged=merged, states=states, inline=inline), \
+                         patch.object(reviewer, "comparison", side_effect=[(CURRENT, f) for f in states]), \
+                         patch.object(reviewer, "merge_base", return_value=MERGE), \
+                         patch.object(reviewer, "api", side_effect=fake_api) as api, \
+                         patch.object(reviewer, "verify_inline_comments") as verify_inline, \
+                         patch.object(reviewer, "report_url") as report:
+                        reviewer.publish_review(request(comments=comments))
+                        api.assert_called_once()
+                        report.assert_called_once_with(REVIEW_URL)
+                        if inline:
+                            verify_inline.assert_called_once_with("42", 123, HEAD, comments)
+                        else:
+                            verify_inline.assert_not_called()
+
+    def test_closed_historical_comment_keeps_original_comparison(self):
+        facts = {"state": "closed", "draft": False, "auto_merge": None, "merged": True}
+        current = (HEAD, "develop", NEWER, HEAD)
+
+        def fake_api(endpoint, method, payload):
+            self.assertEqual(method, "POST")
+            self.assertEqual(payload["commit_id"], HEAD)
+            self.assertIn("Historical review:", payload["body"])
+            self.assertIn("**Observed base commit:** " + chr(96) + NEWER + chr(96), payload["body"])
+            return {"id": 123, "user": BOT, "state": "COMMENTED",
+                    "commit_id": HEAD, "body": payload["body"], "html_url": REVIEW_URL}
+
+        with patch.object(reviewer, "comparison", return_value=(current, facts)), \
+             patch.object(reviewer, "merge_base", return_value=MERGE), \
+             patch.object(reviewer, "api", side_effect=fake_api) as api, \
+             patch.object(reviewer, "report_url") as report:
+            reviewer.publish_review(request())
+            api.assert_called_once()
+            report.assert_called_once_with(REVIEW_URL)
+
+    def test_formal_verdict_rejects_closed_pr_before_and_after_post(self):
+        open_facts = {"state": "open", "draft": False, "auto_merge": None}
+        closed_facts = dict(open_facts, state="closed")
+        for event in ("APPROVE", "REQUEST_CHANGES"):
+            for states, posted_count in (((closed_facts,), 0),
+                                         ((open_facts, closed_facts), 0),
+                                         ((open_facts, open_facts, closed_facts), 1)):
+                def fake_api(endpoint, method, payload):
+                    self.assertEqual(method, "POST")
+                    return {"id": 123, "user": BOT, "state": reviewer.STATES[event],
+                            "commit_id": HEAD, "body": payload["body"], "html_url": REVIEW_URL}
+                with self.subTest(event=event, states=states), \
+                     patch.object(reviewer, "comparison", side_effect=[(CURRENT, f) for f in states]), \
+                     patch.object(reviewer, "merge_base", return_value=MERGE), \
+                     patch.object(reviewer, "api", side_effect=fake_api) as api, \
+                     patch.object(reviewer, "report_url") as report:
+                    with self.assertRaises(reviewer.PublicationBlocked):
+                        reviewer.publish_review(request(event))
+                    self.assertEqual(api.call_count, posted_count)
+                    report.assert_not_called()
+
+    def test_closed_inline_still_requires_current_comparison(self):
+        facts = {"state": "closed", "draft": False, "auto_merge": None}
+        comments = [{"path": "src/Example.php", "body": "Finding", "line": 7, "side": "RIGHT"}]
+        with patch.object(reviewer, "comparison", return_value=((HEAD, "develop", NEWER, HEAD), facts)), \
+             patch.object(reviewer, "merge_base", return_value=MERGE), \
+             patch.object(reviewer, "api") as api:
+            with self.assertRaises(reviewer.PublicationBlocked):
+                reviewer.publish_review(request(comments=comments))
+            api.assert_not_called()
+
     def test_pr_api_base_sha_is_not_used_as_live_tip(self):
         pr = {"number": 42, "state": "open", "draft": False, "auto_merge": None,
               "head": {"sha": HEAD}, "base": {"sha": NEWER, "ref": "develop",
               "repo": {"full_name": reviewer.REPOSITORY}}}
         branch = {"ref": "refs/heads/develop", "object": {"type": "commit", "sha": BASE}}
-        with patch.object(reviewer, "api", side_effect=[pr, branch,
-                           {"merge_base_commit": {"sha": MERGE}}]) as api:
-            actual, _ = reviewer.comparison("42")
-            self.assertEqual(actual, CURRENT)
-            self.assertTrue(api.call_args_list[1].kwargs["compare"])
-            self.assertTrue(api.call_args_list[2].kwargs["compare"])
+        for state in ("open", "closed"):
+            with self.subTest(state=state), patch.object(reviewer, "api", side_effect=[
+                    dict(pr, state=state), branch, {"merge_base_commit": {"sha": MERGE}}]) as api:
+                actual, facts = reviewer.comparison("42")
+                self.assertEqual(actual, CURRENT)
+                self.assertEqual(facts["state"], state)
+                self.assertTrue(api.call_args_list[1].kwargs["compare"])
+                self.assertTrue(api.call_args_list[2].kwargs["compare"])
+        with patch.object(reviewer, "api", return_value=dict(pr, state="unknown")) as api:
+            with self.assertRaises(reviewer.PublicationBlocked):
+                reviewer.comparison("42")
+            api.assert_called_once()
 
     def test_changed_comparison_immediately_before_post_blocks_mutation(self):
-        facts = {"draft": False, "auto_merge": None}
+        facts = {"state": "open", "draft": False, "auto_merge": None}
         with patch.object(reviewer, "comparison", side_effect=[
             (CURRENT, facts), ((HEAD, "develop", NEWER, MERGE), facts)]), \
              patch.object(reviewer, "merge_base", return_value=MERGE), \
@@ -229,7 +318,7 @@ class ReviewRevisionTests(unittest.TestCase):
             api.assert_not_called()
 
     def test_posted_but_changed_comparison_is_not_current_success(self):
-        facts = {"draft": False, "auto_merge": None}
+        facts = {"state": "open", "draft": False, "auto_merge": None}
         def fake_api(endpoint, method, payload):
             return {"id": 123, "user": BOT, "state": "APPROVED", "commit_id": HEAD,
                     "body": payload["body"], "html_url": REVIEW_URL}
