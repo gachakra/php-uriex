@@ -1,6 +1,6 @@
 # UriPath
 
-UriPath is an immutable raw RFC 3986 path component independent of its enclosing URI. Parse component text, not a complete URI reference. The value preserves literal slashes, dot segments, percent spelling and empty/root distinctions. Validation uses PHP's native RFC 3986 parser in a temporary authority context and checks the exact raw path; the temporary URI is not retained or resolved.
+UriPath is an immutable raw RFC 3986 path component independent of its enclosing URI. Interpret input as raw path component text, not as a complete URI reference. The value preserves literal slashes, dot segments, percent spelling and empty/root distinctions. Validation uses PHP's native RFC 3986 parser in a temporary authority context and checks the exact raw path; the temporary URI is not retained or resolved.
 
 ~~~php
 use Notonza\PhpUriEx\UriPath;
@@ -32,6 +32,7 @@ segments() omits only the first slash of a rooted path, and preserves all other 
 
 ~~~php
 use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\UriPath;
 
 $uri = HttpUri::parse('https://example.com/products/a%2Fb');
 $uri->path();              // '/products/a%2Fb' (string)
@@ -42,6 +43,28 @@ $uri->withPath(UriPath::parse('orders')->value())->value();
 ~~~
 
 HttpUri::uriPath() extracts the current completed path, not original pre-policy input. No URI policies are transferred. Existing string accessors, replacement and builder signatures remain unchanged; pass value() explicitly when inserting a UriPath. A valid standalone path may be invalid in a particular reference context: for example, '//orders' without authority or a rootless first segment containing a colon. HttpUri's existing checked construction and receiver policies govern insertion. Invalid raw paths or incompatible URI roles throw InvalidArgumentException.
+
+URI-shaped text can itself be valid raw path data. UriPath::parse() does not extract a path from a URI or reject valid path characters merely because they resemble a scheme or authority. For extraction, use HttpUri::parse()->uriPath() instead.
+
+~~~php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\UriPath;
+
+$text = 'https://example.com/orders';
+
+$path = UriPath::parse($text);
+$path->value();      // 'https://example.com/orders'
+$path->segments();   // ['https:', '', 'example.com', 'orders']
+$path->isRelative(); // true
+
+HttpUri::parse($text)->uriPath()->value();
+// '/orders'
+
+HttpUri::parse('https://preview.example.com')->withPath($path->value())->value();
+// 'https://preview.example.com/https://example.com/orders'
+~~~
+
+Inserting this standalone rootless path into a hostless HttpUri is rejected by checked construction; a host-bearing receiver with the default policies roots it as path data without changing the host.
 
 ## Serialization and security
 

@@ -121,6 +121,41 @@ final class UriPathTest extends TestCase {
     public static function contextDependentPaths(): iterable {
         yield 'authority-shaped path' => ['//orders'];
         yield 'first segment colon' => ['a:b'];
+        yield 'URI-shaped path' => ['https://example.com/orders'];
+    }
+
+    public function testUriShapedPathDataIsNotReferenceExtraction(): void {
+        $text = 'https://example.com/orders';
+        $path = UriPath::parse($text);
+        $uri  = HttpUri::parse($text);
+
+        self::assertSame($text, $path->value());
+        self::assertSame(['https:', '', 'example.com', 'orders'], $path->segments());
+        self::assertSame($path->segments(), $path->decodedSegments());
+        self::assertTrue($path->isRelative());
+        self::assertSame('/orders', $uri->uriPath()->value());
+        self::assertFalse($path->equals($uri->uriPath()));
+        self::assertTrue($path->equals(unserialize(serialize($path))));
+
+        $receiver = HttpUri::parse('https://preview.example.com');
+        $result   = $receiver->withPath($path->value());
+
+        self::assertSame('preview.example.com', $result->host());
+        self::assertSame('/https://example.com/orders', $result->path());
+        self::assertSame('https://preview.example.com/https://example.com/orders', $result->value());
+        self::assertTrue($result->equals(HttpUri::builder()->scheme('https')->host('preview.example.com')
+            ->path($path->value())->build()));
+        self::assertSame('https://preview.example.com', $receiver->value());
+        self::assertSame($text, $path->value());
+    }
+
+    public function testHostlessBuilderRejectsUriShapedPathData(): void {
+        $path = UriPath::parse('https://example.com/orders');
+        $builder = HttpUri::builder()->path($path->value());
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $builder->build();
     }
 
     public function testHttpUriRetainsConstructionPolicy(): void {

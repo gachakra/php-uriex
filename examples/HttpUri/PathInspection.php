@@ -23,3 +23,12 @@ assert($uri->withPath($relative->value())->value() === 'https://example.com/prod
 assert($relative->value() === 'products/a%2Fb');
 assert(UriPath::parse('')->segments() === []);
 assert(UriPath::parse('/')->segments() === ['']);
+
+// URI-shaped raw path data and path extraction are different operations.
+$text = 'https://example.com/orders';
+$path = UriPath::parse($text);
+
+assert($path->value() === $text);
+assert($path->segments() === ['https:', '', 'example.com', 'orders']);
+assert($path->isRelative());
+assert(HttpUri::parse($text)->uriPath()->value() === '/orders');
