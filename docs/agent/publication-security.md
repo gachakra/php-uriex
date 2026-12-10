@@ -26,7 +26,7 @@ python3 -B -m unittest discover -s tests/scripts -p 'test_cdx_*.py'
 python3 -B scripts/security/tests/publication_scanner_real.py
 ```
 
-The parsed workflow tests use Ruby's standard Psych YAML parser. Mock tests do not establish actual GitHub authorization or detection precision. Real scanner tests do not prove the absence of all sensitive content. Preserve the existing PHP validation and package distribution checks.
+The parsed workflow tests use Ruby's standard Psych YAML parser. The inline regression tests reconcile requested coordinates against complete hunks from the pinned comparison and the retained PR diff, including refusal of an empty merged comparison before mutation, omitted whole hunks or unavailable change counts, and base movement during inline file validation before POST. Mock tests do not establish actual GitHub authorization or detection precision. Real scanner tests do not prove the absence of all sensitive content. Preserve the existing PHP validation and package distribution checks.
 
 Before activation, independently review and validate the implementation, verify repository settings, deploy only the approved infrastructure on trusted main, and obtain explicit maintainer permission for live credential setup and E2E. Do not merge unrelated library work merely to deploy infrastructure. Use a new main dispatch for read-only identity verification (`surface=verify-identity` and an existing PR number). A skipped job is not successful verification.
 

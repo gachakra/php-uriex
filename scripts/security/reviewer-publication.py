@@ -172,6 +172,105 @@ def merge_base(base, head):
     return sha(result["merge_base_commit"]["sha"])
 
 
+
+def inline_hunks(patch):
+    # Parse complete unified hunks, without trusting header counts alone.
+    # Context is a RIGHT anchor; LEFT denotes a deletion.
+    require(isinstance(patch, str) and bool(patch))
+    lines = patch.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    hunks = []
+    additions = deletions = 0
+    index = 0
+    while index < len(lines):
+        match = re.fullmatch(r"@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@(?: .*)?", lines[index])
+        require(match is not None)
+        old, new = int(match[1]), int(match[3])
+        old_count, new_count = int(match[2] or "1"), int(match[4] or "1")
+        require((old_count == 0 or old > 0) and (new_count == 0 or new > 0))
+        old_end, new_end = old + old_count, new + new_count
+        anchors = {"LEFT": set(), "RIGHT": set()}
+        index += 1
+        while index < len(lines) and not lines[index].startswith("@@ "):
+            line = lines[index]
+            index += 1
+            if line == r"\ No newline at end of file":
+                continue
+            require(bool(line) and line[0] in (" ", "-", "+"))
+            if line[0] in (" ", "-"):
+                require(old < old_end)
+                if line[0] == "-":
+                    anchors["LEFT"].add(old)
+                    deletions += 1
+                old += 1
+            if line[0] in (" ", "+"):
+                require(new < new_end)
+                anchors["RIGHT"].add(new)
+                if line[0] == "+":
+                    additions += 1
+                new += 1
+        require(old == old_end and new == new_end)
+        hunks.append(anchors)
+    require(bool(hunks))
+    return hunks, additions, deletions
+
+
+def verify_inline_comparison(pr, reviewed, requested):
+    """Reconcile each requested anchor with the pinned and GitHub PR diffs."""
+    head, _, base, merge = reviewed
+    require(head != merge)
+    paths = {comment["path"] for comment in requested}
+
+    def collect(files, found):
+        require(isinstance(files, list))
+        for file in files:
+            require(isinstance(file, dict) and isinstance(file.get("filename"), str))
+            name = file["filename"]
+            if name in paths:
+                require(name not in found)
+                found[name] = file
+
+    pinned = api(API + "/compare/" + base + "..." + head, compare=True)
+    require(sha(pinned["merge_base_commit"]["sha"]) == merge)
+    pinned_files = {}
+    collect(pinned["files"], pinned_files)
+    require(pinned_files.keys() == paths)
+    # Compare API exposes at most 300 changed files. A missing requested file
+    # is a refusal, not evidence that its anchor is valid.
+    pr_files = {}
+    for page in range(1, 31):
+        files = api(API + "/pulls/" + pr + "/files?per_page=100&page=" + str(page))
+        collect(files, pr_files)
+        require(len(files) <= 100)
+        if len(files) < 100 or pr_files.keys() == paths:
+            break
+    require(pr_files.keys() == paths)
+    for path in paths:
+        pinned_file, pr_file = pinned_files[path], pr_files[path]
+        # Exact equality is deliberately conservative: if GitHub's retained PR
+        # diff differs or omits its patch, the current coordinates are unproven.
+        require(sha(pinned_file["sha"]) == sha(pr_file["sha"]))
+        require(isinstance(pinned_file.get("status"), str))
+        require(all(pinned_file.get(key) == pr_file.get(key)
+                    for key in ("status", "previous_filename", "patch")))
+        hunks, additions, deletions = inline_hunks(pinned_file.get("patch"))
+        # A complete hunk may still belong to a truncated file patch. Verify
+        # the total number of actual changes against both file records.
+        for file in (pinned_file, pr_file):
+            require(type(file.get("additions")) is int and file["additions"] == additions)
+            require(type(file.get("deletions")) is int and file["deletions"] == deletions)
+        for comment in requested:
+            if comment["path"] != path:
+                continue
+            side, end = comment["side"], comment["line"]
+            start = comment.get("start_line", end)
+            require(comment.get("start_side", side) == side)
+            # The entire range must exist on one side of one complete hunk.
+            require(any(sum(start <= line <= end for line in hunk[side])
+                        == end - start + 1 for hunk in hunks))
+
+
 def review_scope(req, current):
     reviewed = (req["reviewed_sha"], req["reviewed_base_ref"],
                 req["reviewed_base_sha"], req["reviewed_merge_base_sha"])
@@ -335,7 +434,12 @@ def publish_review(req):
     if event == "APPROVE":
         require(facts["auto_merge"] is None)
     body = note + "\n\n" + req["review_body"]
-    # Recheck after comparison work, immediately before mutation.
+    payload = {"event": event, "commit_id": reviewed[0], "body": body}
+    if req["comments"]:
+        verify_inline_comparison(pr, reviewed, req["comments"])
+        payload["comments"] = req["comments"]
+    # Complete all inline diff reads before the last live comparison and
+    # eligibility check. No further API reads intervene before the POST.
     before, latest = comparison(pr)
     require(before == current)
     if event != "COMMENT":
@@ -344,15 +448,13 @@ def publish_review(req):
         require(not latest["draft"])
     if event == "APPROVE":
         require(latest["auto_merge"] is None)
-    payload = {"event": event, "commit_id": reviewed[0], "body": body}
-    if req["comments"]:
-        payload["comments"] = req["comments"]
     result = api(endpoint, "POST", payload)
     record_posted_review(result, pr)
     url = verified_review(result, pr, event, reviewed[0], body)
     if req["comments"]:
         try:
             verify_inline_comments(pr, result["id"], reviewed[0], req["comments"])
+            verify_inline_comparison(pr, reviewed, req["comments"])
         except (PublicationBlocked, OSError, ValueError, KeyError, TypeError, AttributeError,
                 RecursionError, subprocess.SubprocessError):
             raise PublicationBlocked("Review was posted, but inline comments could not be verified. Inspect the original review; do not retry automatically.") from None
