@@ -200,3 +200,7 @@ These proposals do not alter the initial stable scope in ADR 0014.
 ## Follow-up: explicit trailing slash comparison (2026-12-10)
 
 [ADR 0015](0015-explicit-trailing-slash-comparison.md) adopts the first explicit comparison condition and its independent selection scope. The remaining advanced comparison, overlay and difference proposals are not adopted by that decision.
+
+## Follow-up: presence-based component overlay (2026-12-11)
+
+[ADR 0016](0016-presence-based-component-overlay.md) adopts presence-based overlay and its scoped variants. The earlier proposal is resolved for single-donor operations; exact replacement and the other unadopted proposals remain unchanged.

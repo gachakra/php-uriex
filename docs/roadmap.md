@@ -27,9 +27,9 @@ Start with path and query use cases. Preserve scalar accessors and current raw c
 
 The sequence is a development direction, not a promise of signatures or release versions. Native PHP additions should be evaluated before duplicating their behavior.
 
-## Proposed: presence-based component overlay
+## Implemented: presence-based component overlay
 
-Explore a distinct operation for applying present donor components while retaining other receiver information, for partial configuration and reference composition use cases. Define absence, explicit emptiness, empty path, selection, precedence and atomic validation; retain the exact replacement contract. This proposal can be investigated independently of component value objects. See [ADR 0010](adr/0010-atomic-raw-component-replacement-and-transformation.md). The API and delivery order are not committed.
+Overlay applies selected present donor components while retaining other receiver information in the candidate tuple, subject to the receiver's construction and maintained policies. Exact replacement remains distinct. See [ADR 0016](adr/0016-presence-based-component-overlay.md).
 
 ## Planned: advanced comparison and difference
 

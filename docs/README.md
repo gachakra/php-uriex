@@ -12,6 +12,7 @@ Start with the [project README](../README.md) and [executable examples](../examp
 | [Behavioral policies](http-uri-policies.md) | Retained settings, equality and serialization |
 | [Representation](http-uri-representation.md) | Transient slash controls |
 | [Replacement and transformation](http-uri-replacement.md) | Individual and atomic changes |
+| [Overlay](http-uri-overlay.md) | Presence-based component application |
 | [Builder](http-uri-builder.md) | Mutable construction and independent branches |
 | [Resolution](http-uri-resolution.md) | Base-dependent reference interpretation |
 | [Normalization](http-uri-normalization.md) | Explicit standards-based normalization |

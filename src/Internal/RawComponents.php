@@ -78,6 +78,25 @@ final readonly class RawComponents {
         return $selected;
     }
 
+    /**
+     * Select present raw fields for overlay: skip null optional fields and an empty path.
+     * Explicitly empty optional values and '0' remain present.
+     *
+     * @return array<string, string>
+     */
+    public function selectPresent(int $mask): array {
+        $selected = $this->select($mask);
+        $present  = [];
+
+        foreach ($selected as $key => $value) {
+            if ($value !== null && ($key !== 'path' || $value !== '')) {
+                $present[$key] = $value;
+            }
+        }
+
+        return $present;
+    }
+
     public function project(int $mask): self {
         $selected = $this->select($mask);
 
