@@ -192,6 +192,7 @@ class ReviewRevisionTests(unittest.TestCase):
                     return records[path[len(detail_endpoint):]]
                 with patch.object(reviewer, "comparison", return_value=(CURRENT, facts)), \
                      patch.object(reviewer, "merge_base", return_value=MERGE), \
+                     patch.object(reviewer, "verify_inline_comparison"), \
                      patch.object(reviewer, "api", side_effect=fake_api) as api, \
                      patch.object(reviewer, "record_posted_review", return_value=REVIEW_URL) as posted, \
                      patch.object(reviewer, "report_url") as report:
@@ -227,6 +228,7 @@ class ReviewRevisionTests(unittest.TestCase):
                     with self.subTest(merged=merged, states=states, inline=inline), \
                          patch.object(reviewer, "comparison", side_effect=[(CURRENT, f) for f in states]), \
                          patch.object(reviewer, "merge_base", return_value=MERGE), \
+                     patch.object(reviewer, "verify_inline_comparison"), \
                          patch.object(reviewer, "api", side_effect=fake_api) as api, \
                          patch.object(reviewer, "verify_inline_comments") as verify_inline, \
                          patch.object(reviewer, "report_url") as report:
@@ -237,6 +239,81 @@ class ReviewRevisionTests(unittest.TestCase):
                             verify_inline.assert_called_once_with("42", 123, HEAD, comments)
                         else:
                             verify_inline.assert_not_called()
+
+    def test_inline_comparison_reconciles_pinned_and_pr_patch_and_ranges(self):
+        path = "src/Example.php"
+        file = {"filename": path, "sha": HEAD, "status": "modified",
+                "patch": "@@ -5,4 +5,4 @@\n context\n-old1\n-old2\n+new1\n+new2\n context"}
+        valid = [{"path": path, "body": "Finding", "line": 7, "side": "LEFT",
+                  "start_line": 6, "start_side": "LEFT"},
+                 {"path": path, "body": "Finding", "line": 8, "side": "RIGHT",
+                  "start_line": 6, "start_side": "RIGHT"}]
+        cases = [(file, file, valid, True),
+                 (file, dict(file, patch=file["patch"].replace("new1", "other")), valid, False),
+                 (file, dict(file, sha=NEWER), valid, False),
+                 (file, dict(file, status="renamed", previous_filename="src/Old.php"), valid, False),
+                 (file, {k: v for k, v in file.items() if k != "patch"}, valid, False),
+                 (file, file, [dict(valid[0], line=8)], False),
+                 (file, file, [dict(valid[0], start_line=5)], False),
+                 (file, file, [dict(valid[1], line=9)], False),
+                 (file, file, [dict(valid[1], path="src/Absent.php")], False)]
+        truncated = dict(file, patch=file["patch"].rsplit("\n", 1)[0])
+        cases.append((truncated, truncated, valid, False))
+        for pinned, retained, comments, allowed in cases:
+            with self.subTest(allowed=allowed, comments=comments), \
+                 patch.object(reviewer, "api", side_effect=[
+                     {"merge_base_commit": {"sha": MERGE}, "files": [pinned]}, [retained]]) as api:
+                if allowed:
+                    reviewer.verify_inline_comparison("42", CURRENT, comments)
+                    self.assertEqual(api.call_count, 2)
+                    api.assert_any_call(reviewer.API + "/compare/" + BASE + "..." + HEAD, compare=True)
+                    api.assert_any_call(reviewer.API + "/pulls/42/files?per_page=100&page=1")
+                else:
+                    with self.assertRaises(reviewer.PublicationBlocked):
+                        reviewer.verify_inline_comparison("42", CURRENT, comments)
+
+    def test_merged_graph_with_retained_pr_diff_blocks_inline_before_post(self):
+        # The PR retains its original patch, but its head is already an ancestor
+        # of the live base. The current three-dot diff is therefore empty.
+        current = (HEAD, "develop", NEWER, HEAD)
+        facts = {"state": "closed", "draft": False, "auto_merge": None, "merged": True}
+        path = "src/Example.php"
+        retained = {"filename": path, "sha": HEAD, "status": "modified",
+                    "patch": "@@ -1 +1 @@\n-old\n+new"}
+        comments = [{"path": path, "body": "Finding", "line": 1, "side": "RIGHT"}]
+        compare_path = reviewer.API + "/compare/" + NEWER + "..." + HEAD
+        files_path = reviewer.API + "/pulls/42/files?per_page=100&page=1"
+
+        def fake_api(endpoint, method="GET", payload=None, **kwargs):
+            self.assertEqual(method, "GET", "An empty comparison must never reach POST")
+            if endpoint == compare_path:
+                return {"merge_base_commit": {"sha": HEAD}, "files": []}
+            if endpoint == files_path:
+                return [retained]
+            self.fail("Unexpected API request")
+
+        with patch.object(reviewer, "comparison", return_value=(current, facts)), \
+             patch.object(reviewer, "merge_base", return_value=HEAD), \
+             patch.object(reviewer, "api", side_effect=fake_api) as api:
+            with self.assertRaises(reviewer.PublicationBlocked):
+                reviewer.publish_review(request(reviewed_base_sha=NEWER,
+                                                reviewed_merge_base_sha=HEAD, comments=comments))
+            api.assert_not_called()
+
+    def test_inline_patch_mismatch_blocks_before_post(self):
+        facts = {"state": "closed", "draft": False, "auto_merge": None, "merged": True}
+        file = {"filename": "src/Example.php", "sha": HEAD, "status": "modified",
+                "patch": "@@ -1 +1 @@\n-old\n+new"}
+        comments = [{"path": file["filename"], "body": "Finding", "line": 1, "side": "RIGHT"}]
+        with patch.object(reviewer, "comparison", return_value=(CURRENT, facts)), \
+             patch.object(reviewer, "merge_base", return_value=MERGE), \
+             patch.object(reviewer, "api", side_effect=[
+                 {"merge_base_commit": {"sha": MERGE}, "files": [file]},
+                 [dict(file, patch="@@ -2 +2 @@\n-old\n+new")]]) as api:
+            with self.assertRaises(reviewer.PublicationBlocked):
+                reviewer.publish_review(request(comments=comments))
+            self.assertEqual(api.call_count, 2)
+            self.assertTrue(all(call.args[1:2] != ("POST",) for call in api.call_args_list))
 
     def test_closed_historical_comment_keeps_original_comparison(self):
         facts = {"state": "closed", "draft": False, "auto_merge": None, "merged": True}
