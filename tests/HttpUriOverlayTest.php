@@ -173,6 +173,63 @@ final class HttpUriOverlayTest extends TestCase {
         yield 'authority-shaped path' => ['/orders', '//example.com//items', Component::Path->value];
     }
 
+    public function testAuthorityShapedPathIsRejectedBeforeSlashCollapse(): void {
+        $base  = HttpUri::parse('/orders', RepeatedPathSlashes::Collapse);
+        $donor = HttpUri::parse('//example.com//items');
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $base->overlayOnly($donor, Component::Path);
+    }
+
+    public function testAuthorityAndPathCanBeOverlaidTogetherBeforeSlashCollapse(): void {
+        $base  = HttpUri::parse('/orders', RepeatedPathSlashes::Collapse);
+        $donor = HttpUri::parse('//example.com//items');
+
+        $result = $base->overlayOnly($donor, Component::Host, Component::Path);
+
+        self::assertSame('//example.com/items', $result->value());
+        self::assertSame($base->policies(), $result->policies());
+        self::assertSame('/orders', $base->value());
+        self::assertSame('//example.com//items', $donor->value());
+    }
+
+    #[DataProvider('retainedRootlessPathPolicies')]
+    public function testHostOnlyOverlayAppliesPoliciesToRetainedPath(
+        WhenRelativePathWithHost $relativePath,
+        RepeatedPathSlashes      $slashes,
+        ?string                  $expectedPath,
+    ): void {
+        $base  = HttpUri::parse('a//../b?old#top', $relativePath, $slashes);
+        $donor = HttpUri::parse('//example.com/items?new#bottom');
+
+        if ($expectedPath === null) {
+            $this->expectException(InvalidArgumentException::class);
+
+            $base->overlayOnly($donor, Component::Host);
+
+            return;
+        }
+
+        $before = $base->__serialize();
+        $result = $base->overlayOnly($donor, Component::Host);
+
+        self::assertSame('//example.com' . $expectedPath . '?old#top', $result->value());
+        self::assertSame($expectedPath, $result->path());
+        self::assertSame($base->policies(), $result->policies());
+        self::assertSame($before, $base->__serialize());
+        self::assertSame('//example.com/items?new#bottom', $donor->value());
+    }
+
+    public static function retainedRootlessPathPolicies(): iterable {
+        yield 'throw with preserve' => [WhenRelativePathWithHost::Throw, RepeatedPathSlashes::Preserve, null];
+        yield 'throw with collapse' => [WhenRelativePathWithHost::Throw, RepeatedPathSlashes::Collapse, null];
+        yield 'preserve dots with preserve' => [WhenRelativePathWithHost::ToAbsolutePreservingDots, RepeatedPathSlashes::Preserve, '/a//../b'];
+        yield 'preserve dots with collapse' => [WhenRelativePathWithHost::ToAbsolutePreservingDots, RepeatedPathSlashes::Collapse, '/a/../b'];
+        yield 'remove dots with preserve' => [WhenRelativePathWithHost::ToAbsoluteRemovingDots, RepeatedPathSlashes::Preserve, '/a/b'];
+        yield 'remove dots with collapse' => [WhenRelativePathWithHost::ToAbsoluteRemovingDots, RepeatedPathSlashes::Collapse, '/b'];
+    }
+
     public function testThrowPolicyRejectsRootlessPath(): void {
         $base = HttpUri::parse('//example.com', WhenRelativePathWithHost::Throw);
         $this->expectException(InvalidArgumentException::class);
