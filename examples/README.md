@@ -23,6 +23,7 @@ The scripts complete silently when their assertions pass.
 | --- | --- |
 | [Inspection](HttpUri/Inspection.php) | Presence, scheme classification, raw values |
 | [Composition](HttpUri/Composition.php) | Request references, endpoint extraction, display and scoped comparison |
+| [RouteComparison](HttpUri/RouteComparison.php) | Explicit trailing-slash comparison for navigation state |
 | [EndpointReplacement](HttpUri/EndpointReplacement.php) | Change endpoints while preserving path and query |
 | [Builder](HttpUri/Builder.php) | Reusable construction state and independent branches |
 | [BehavioralPolicies](HttpUri/BehavioralPolicies.php) | Maintain deliberate URI conventions |

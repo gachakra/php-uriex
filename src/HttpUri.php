@@ -1092,6 +1092,61 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
+     * Compare all raw components under the supplied trailing-slash condition.
+     * Only the path comparison can differ from equals(); policies are not compared.
+     *
+     * Example:
+     * HttpUri::parse('/orders')->equalsWith(HttpUri::parse('/orders/'), TrailingSlashComparison::Ignore); // true
+     */
+    public function equalsWith(
+        #[\SensitiveParameter]
+        self                    $other,
+        TrailingSlashComparison $comparison,
+    ): bool {
+        return $this->rawComponents()->equalsWith($other->rawComponents(), $comparison, HttpUriComponent::ALL);
+    }
+
+    /**
+     * Compare only the selected raw components under the supplied trailing-slash condition.
+     * An empty scope is true. Non-strict callers may coerce scalars to integer masks.
+     *
+     * Example:
+     * HttpUri::parse('/orders?x=1')->equalsOnlyWith(HttpUri::parse('/orders/?x=2'), TrailingSlashComparison::Ignore, HttpUriComponent::Path); // true
+     *
+     * @throws InvalidArgumentException If any mask is negative or contains undefined bits.
+     */
+    public function equalsOnlyWith(
+        #[\SensitiveParameter]
+        self                     $other,
+        TrailingSlashComparison  $comparison,
+        HttpUriComponent|int  ...$components,
+    ): bool {
+        $mask = self::componentMask(...$components);
+
+        return $this->rawComponents()->equalsWith($other->rawComponents(), $comparison, $mask);
+    }
+
+    /**
+     * Compare all raw components except the supplied cases and masks under the supplied trailing-slash condition.
+     * With no exclusions, this agrees with equalsWith(). Non-strict callers may coerce scalars to integer masks.
+     *
+     * Example:
+     * HttpUri::parse('/orders?x=1')->equalsExceptWith(HttpUri::parse('/orders/?x=2'), TrailingSlashComparison::Ignore, HttpUriComponent::Query); // true
+     *
+     * @throws InvalidArgumentException If any mask is negative or contains undefined bits.
+     */
+    public function equalsExceptWith(
+        #[\SensitiveParameter]
+        self                     $other,
+        TrailingSlashComparison  $comparison,
+        HttpUriComponent|int  ...$components,
+    ): bool {
+        $mask = HttpUriComponent::ALL & ~self::componentMask(...$components);
+
+        return $this->rawComponents()->equalsWith($other->rawComponents(), $comparison, $mask);
+    }
+
+    /**
      * Compare exact raw components and all effective policy settings.
      *
      * Example:
