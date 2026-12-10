@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\UriPath;
+
+require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
+
+$uri  = HttpUri::parse('https://example.com/products/a%2Fb//?page=1');
+$path = $uri->uriPath();
+
+assert($path->value() === '/products/a%2Fb//');
+assert($path->segments() === ['products', 'a%2Fb', '', '']);
+assert($path->decodedSegments() === ['products', 'a/b', '', '']);
+assert($path->isAbsolute());
+assert($path->hasTrailingSlash());
+
+$relative = UriPath::parse('products/a%2Fb');
+
+assert($relative->isRelative());
+assert($uri->withPath($relative->value())->value() === 'https://example.com/products/a%2Fb?page=1');
+assert($relative->value() === 'products/a%2Fb');
+assert(UriPath::parse('')->segments() === []);
+assert(UriPath::parse('/')->segments() === ['']);

@@ -115,3 +115,7 @@ Key presence and value lookup deserve explicit contracts alongside pair selectio
 Distinguish absent keys, valueless fields, explicitly empty values, nonempty textual values (including '0' and 'null') and repeated names. Do not use truthiness, an inferred scalar type or an associative-array conversion to determine presence. A nullable single-value result alone may not distinguish absence from a valueless field. Specify whether lookup matches raw or explicitly decoded names, how duplicate occurrences are selected or reported, and whether absence is represented by a result type, a nullable result with a separate presence predicate, or an exception. Preserve ordered pairs and the original raw representation; do not implicitly normalize or discard fields.
 
 This is a proposed component-level contract, not an extension to the existing scalar HttpUri::query() accessor or a commitment to a particular API.
+
+## Follow-up: UriPath foundation (2026-12-11)
+
+[ADR 0017](0017-establish-uri-path-value-object.md) adopts the standalone raw path value, path-form predicates, raw and decoded segment inspection and HttpUri::uriPath(). Path transformations, hierarchy, base operations and component-object input types remain separate proposals.
