@@ -39,6 +39,8 @@ Non-strict PHP callers may coerce scalar selectors to integer masks before the l
 
 The entire intended tuple is assembled before validation. For instance, removing Scheme and AUTHORITY together can succeed when removing Host alone fails. Incompatible structures or component reinterpretation throw InvalidArgumentException. Conditional rooting and dot removal apply only under the established host/rootless-path policy, then maintained policies apply. Validation precedes lossy conversion and is repeated for changed final tuples. The operation does not perform a series of intermediate completed-value replacements.
 
+For presence-based copying rather than exact replacement, see [overlay](http-uri-overlay.md). Selected absence remains a removal instruction only for exact replacement.
+
 ## Callable transformation
 
 ```php
