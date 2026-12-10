@@ -181,6 +181,7 @@ def inline_hunks(patch):
     if lines[-1] == "":
         lines.pop()
     hunks = []
+    additions = deletions = 0
     index = 0
     while index < len(lines):
         match = re.fullmatch(r"@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@(?: .*)?", lines[index])
@@ -201,15 +202,18 @@ def inline_hunks(patch):
                 require(old < old_end)
                 if line[0] == "-":
                     anchors["LEFT"].add(old)
+                    deletions += 1
                 old += 1
             if line[0] in (" ", "+"):
                 require(new < new_end)
                 anchors["RIGHT"].add(new)
+                if line[0] == "+":
+                    additions += 1
                 new += 1
         require(old == old_end and new == new_end)
         hunks.append(anchors)
     require(bool(hunks))
-    return hunks
+    return hunks, additions, deletions
 
 
 def verify_inline_comparison(pr, reviewed, requested):
@@ -250,7 +254,12 @@ def verify_inline_comparison(pr, reviewed, requested):
         require(isinstance(pinned_file.get("status"), str))
         require(all(pinned_file.get(key) == pr_file.get(key)
                     for key in ("status", "previous_filename", "patch")))
-        hunks = inline_hunks(pinned_file.get("patch"))
+        hunks, additions, deletions = inline_hunks(pinned_file.get("patch"))
+        # A complete hunk may still belong to a truncated file patch. Verify
+        # the total number of actual changes against both file records.
+        for file in (pinned_file, pr_file):
+            require(type(file.get("additions")) is int and file["additions"] == additions)
+            require(type(file.get("deletions")) is int and file["deletions"] == deletions)
         for comment in requested:
             if comment["path"] != path:
                 continue
@@ -425,7 +434,12 @@ def publish_review(req):
     if event == "APPROVE":
         require(facts["auto_merge"] is None)
     body = note + "\n\n" + req["review_body"]
-    # Recheck after comparison work, immediately before mutation.
+    payload = {"event": event, "commit_id": reviewed[0], "body": body}
+    if req["comments"]:
+        verify_inline_comparison(pr, reviewed, req["comments"])
+        payload["comments"] = req["comments"]
+    # Complete all inline diff reads before the last live comparison and
+    # eligibility check. No further API reads intervene before the POST.
     before, latest = comparison(pr)
     require(before == current)
     if event != "COMMENT":
@@ -434,10 +448,6 @@ def publish_review(req):
         require(not latest["draft"])
     if event == "APPROVE":
         require(latest["auto_merge"] is None)
-    payload = {"event": event, "commit_id": reviewed[0], "body": body}
-    if req["comments"]:
-        verify_inline_comparison(pr, reviewed, req["comments"])
-        payload["comments"] = req["comments"]
     result = api(endpoint, "POST", payload)
     record_posted_review(result, pr)
     url = verified_review(result, pr, event, reviewed[0], body)
