@@ -33,7 +33,7 @@ Explore a distinct operation for applying present donor components while retaini
 
 ## Planned: advanced comparison and difference
 
-Prioritize explicit trailing-slash-insensitive comparison for route-oriented use cases, without changing exact equality or conflating comparison conditions with component selection. Leading-slash tolerance is a separate, lower-priority question. Define empty/root path and repeated-slash semantics under a consistent equivalence relation. Explore explicit normalized comparison and structural differences. Keep exact raw equality, scoped comparison, behavioral settings, normalized equivalence, HTTP origin and application-defined route comparison distinct. Define direction, presence and sensitive-data handling before introducing a difference value. A difference is not automatically a patch.
+Explicit trailing-slash-insensitive comparison is implemented for route-oriented use cases under [ADR 0015](adr/0015-explicit-trailing-slash-comparison.md), independently of component selection and exact equality. Leading-slash tolerance is a separate, lower-priority question. Explore explicit normalized comparison and structural differences. Keep exact raw equality, scoped comparison, behavioral settings, normalized equivalence, HTTP origin and application-defined route comparison distinct. Define direction, presence and sensitive-data handling before introducing a difference value. A difference is not automatically a patch.
 
 ## Further possibilities
 

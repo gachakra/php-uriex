@@ -196,3 +196,7 @@ Overlay is a candidate operation distinct from exact replacement, composition, c
 Prioritize explicit trailing-slash-insensitive comparison within advanced comparison for application route matching and navigation state. Preserve exact raw equality as the default. Leading-slash tolerance is a separate, lower-priority question because a leading slash can distinguish root-relative and relative paths. Component selection and comparison conditions should remain independently expressible; neither a transient representation option nor a retained construction policy should silently change equality. Define treatment of repeated trailing slashes, empty and root paths, encoded slashes and equivalence laws (reflexivity, symmetry and transitivity) before adopting an API. Do not infer resource identity, authorization or HTTP origin equivalence from a route-specific relation.
 
 These proposals do not alter the initial stable scope in ADR 0014.
+
+## Follow-up: explicit trailing slash comparison (2026-12-10)
+
+[ADR 0015](0015-explicit-trailing-slash-comparison.md) adopts the first explicit comparison condition and its independent selection scope. The remaining advanced comparison, overlay and difference proposals are not adopted by that decision.

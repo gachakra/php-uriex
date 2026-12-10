@@ -8,6 +8,7 @@ Start with the [project README](../README.md) and [executable examples](../examp
 | --- | --- |
 | [HttpUri contracts](http-uri.md) | Parsing, raw access, presence and security boundaries |
 | [Components and composition](http-uri-components.md) | Inspection, selection, composition and scoped equality |
+| [Comparison conditions](http-uri-comparison.md) | Explicit trailing-slash comparison |
 | [Behavioral policies](http-uri-policies.md) | Retained settings, equality and serialization |
 | [Representation](http-uri-representation.md) | Transient slash controls |
 | [Replacement and transformation](http-uri-replacement.md) | Individual and atomic changes |

@@ -6,6 +6,7 @@ namespace Notonza\PhpUriEx\Internal;
 
 use InvalidArgumentException;
 use Notonza\PhpUriEx\HttpUriComponent;
+use Notonza\PhpUriEx\TrailingSlashComparison;
 use Notonza\PhpUriEx\UriSlash;
 use Uri\Rfc3986\Uri;
 
@@ -127,6 +128,34 @@ final readonly class RawComponents {
             && $this->path === $other->path
             && $this->query === $other->query
             && $this->fragment === $other->fragment;
+    }
+
+    /**
+     * Compare selected components with a transient path comparison condition.
+     * Neither tuple is changed or interpreted as a new URI.
+     */
+    public function equalsWith(
+        #[\SensitiveParameter]
+        self                    $other,
+        TrailingSlashComparison $comparison,
+        int                     $mask,
+    ): bool {
+        $left  = $this->select($mask);
+        $right = $other->select($mask);
+
+        if ($comparison === TrailingSlashComparison::Ignore && ($mask & HttpUriComponent::Path->value) !== 0) {
+            $left['path']  = $this->pathWithoutTrailingSlashes();
+            $right['path'] = $other->pathWithoutTrailingSlashes();
+        }
+
+        return $left === $right;
+    }
+
+    private function pathWithoutTrailingSlashes(): string {
+        $path = rtrim($this->path, '/');
+
+        // A nonempty slash-only path represents a rooted path, not an empty path.
+        return $path === '' && $this->path !== '' ? '/' : $path;
     }
 
     /**
