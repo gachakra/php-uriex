@@ -46,3 +46,7 @@ Open questions:
 - Evaluate the name overlay() and alternatives such as a separately named presence-based replacement; do not change the meaning of replaceFrom() or replaceFromExcept().
 
 The operation does not establish safe destinations or semantic URI equivalence. It can be investigated independently of component value objects. The initial stable release does not require it.
+
+## Follow-up: presence-based component overlay (2026-12-11)
+
+[ADR 0016](0016-presence-based-component-overlay.md) adopts presence-based overlay and its scoped variants. The earlier proposal is resolved for single-donor operations; exact replacement and the other unadopted proposals remain unchanged.

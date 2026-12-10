@@ -546,6 +546,61 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
+     * Overlay all present donor components atomically, retaining the receiver's other fields.
+     * Null optional fields and an empty donor path are skipped. Explicit empty optional fields are copied.
+     * The receiver's policies apply; donor policies are not transferred.
+     *
+     * Example:
+     * HttpUri::parse('/orders?old#top')->overlay(HttpUri::parse('?new'))->value(); // '/orders?new#top'
+     *
+     * @throws InvalidArgumentException If the resulting URI is invalid.
+     */
+    public function overlay(#[\SensitiveParameter] self $donor): self {
+        return $this->overlayOnly($donor, HttpUriComponent::ALL);
+    }
+
+    /**
+     * Overlay only the selected present donor components.
+     * No arguments select nothing. Non-strict callers may coerce scalars to integer masks.
+     * Unselected fields are retained subject to the receiver's construction and maintained policies.
+     *
+     * Example:
+     * HttpUri::parse('/orders?old')->overlayOnly(
+     *     HttpUri::parse('/items?new'), HttpUriComponent::Query,
+     * )->value(); // '/orders?new'
+     *
+     * @throws InvalidArgumentException If a mask or resulting URI is invalid.
+     */
+    public function overlayOnly(
+        #[\SensitiveParameter] self $donor,
+        HttpUriComponent|int ...$components,
+    ): self {
+        $mask = self::componentMask(...$components);
+        $raw  = $this->rawComponents()->withComponents($donor->rawComponents()->selectPresent($mask));
+
+        return self::fromComponents($raw, $this->effectivePolicies);
+    }
+
+    /**
+     * Overlay all present donor components except the selected cases and masks.
+     * No exclusions select all components. Non-strict callers may coerce scalars to integer masks.
+     * Excluded fields are retained, not removed, subject to the receiver's policies.
+     *
+     * Example:
+     * HttpUri::parse('/orders?old')->overlayExcept(
+     *     HttpUri::parse('/items?new'), HttpUriComponent::Query,
+     * )->value(); // '/items?old'
+     *
+     * @throws InvalidArgumentException If a mask or resulting URI is invalid.
+     */
+    public function overlayExcept(
+        #[\SensitiveParameter] self $donor,
+        HttpUriComponent|int ...$components,
+    ): self {
+        return $this->overlayOnly($donor, HttpUriComponent::ALL & ~self::componentMask(...$components));
+    }
+
+    /**
      * Invoke a callable once with the current raw component and replace it with the result.
      * Absent optional components are passed as null; Path is always a string.
      * Port is passed as its raw spelling. Results must be strings or null for optional components.
@@ -1089,6 +1144,61 @@ final readonly class HttpUri implements Stringable {
         $mask = HttpUriComponent::ALL & ~self::componentMask(...$components);
 
         return $this->rawComponents()->select($mask) === $other->rawComponents()->select($mask);
+    }
+
+    /**
+     * Compare all raw components under the supplied trailing-slash condition.
+     * Only the path comparison can differ from equals(); policies are not compared.
+     *
+     * Example:
+     * HttpUri::parse('/orders')->equalsWith(HttpUri::parse('/orders/'), TrailingSlashComparison::Ignore); // true
+     */
+    public function equalsWith(
+        #[\SensitiveParameter]
+        self                    $other,
+        TrailingSlashComparison $comparison,
+    ): bool {
+        return $this->rawComponents()->equalsWith($other->rawComponents(), $comparison, HttpUriComponent::ALL);
+    }
+
+    /**
+     * Compare only the selected raw components under the supplied trailing-slash condition.
+     * An empty scope is true. Non-strict callers may coerce scalars to integer masks.
+     *
+     * Example:
+     * HttpUri::parse('/orders?x=1')->equalsOnlyWith(HttpUri::parse('/orders/?x=2'), TrailingSlashComparison::Ignore, HttpUriComponent::Path); // true
+     *
+     * @throws InvalidArgumentException If any mask is negative or contains undefined bits.
+     */
+    public function equalsOnlyWith(
+        #[\SensitiveParameter]
+        self                     $other,
+        TrailingSlashComparison  $comparison,
+        HttpUriComponent|int  ...$components,
+    ): bool {
+        $mask = self::componentMask(...$components);
+
+        return $this->rawComponents()->equalsWith($other->rawComponents(), $comparison, $mask);
+    }
+
+    /**
+     * Compare all raw components except the supplied cases and masks under the supplied trailing-slash condition.
+     * With no exclusions, this agrees with equalsWith(). Non-strict callers may coerce scalars to integer masks.
+     *
+     * Example:
+     * HttpUri::parse('/orders?x=1')->equalsExceptWith(HttpUri::parse('/orders/?x=2'), TrailingSlashComparison::Ignore, HttpUriComponent::Query); // true
+     *
+     * @throws InvalidArgumentException If any mask is negative or contains undefined bits.
+     */
+    public function equalsExceptWith(
+        #[\SensitiveParameter]
+        self                     $other,
+        TrailingSlashComparison  $comparison,
+        HttpUriComponent|int  ...$components,
+    ): bool {
+        $mask = HttpUriComponent::ALL & ~self::componentMask(...$components);
+
+        return $this->rawComponents()->equalsWith($other->rawComponents(), $comparison, $mask);
     }
 
     /**

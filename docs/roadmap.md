@@ -27,13 +27,13 @@ Start with path and query use cases. Preserve scalar accessors and current raw c
 
 The sequence is a development direction, not a promise of signatures or release versions. Native PHP additions should be evaluated before duplicating their behavior.
 
-## Proposed: presence-based component overlay
+## Implemented: presence-based component overlay
 
-Explore a distinct operation for applying present donor components while retaining other receiver information, for partial configuration and reference composition use cases. Define absence, explicit emptiness, empty path, selection, precedence and atomic validation; retain the exact replacement contract. This proposal can be investigated independently of component value objects. See [ADR 0010](adr/0010-atomic-raw-component-replacement-and-transformation.md). The API and delivery order are not committed.
+Overlay applies selected present donor components while retaining other receiver information in the candidate tuple, subject to the receiver's construction and maintained policies. Exact replacement remains distinct. See [ADR 0016](adr/0016-presence-based-component-overlay.md).
 
 ## Planned: advanced comparison and difference
 
-Prioritize explicit trailing-slash-insensitive comparison for route-oriented use cases, without changing exact equality or conflating comparison conditions with component selection. Leading-slash tolerance is a separate, lower-priority question. Define empty/root path and repeated-slash semantics under a consistent equivalence relation. Explore explicit normalized comparison and structural differences. Keep exact raw equality, scoped comparison, behavioral settings, normalized equivalence, HTTP origin and application-defined route comparison distinct. Define direction, presence and sensitive-data handling before introducing a difference value. A difference is not automatically a patch.
+Explicit trailing-slash-insensitive comparison is implemented for route-oriented use cases under [ADR 0015](adr/0015-explicit-trailing-slash-comparison.md), independently of component selection and exact equality. Leading-slash tolerance is a separate, lower-priority question. Explore explicit normalized comparison and structural differences. Keep exact raw equality, scoped comparison, behavioral settings, normalized equivalence, HTTP origin and application-defined route comparison distinct. Define direction, presence and sensitive-data handling before introducing a difference value. A difference is not automatically a patch.
 
 ## Further possibilities
 

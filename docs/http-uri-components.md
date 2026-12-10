@@ -79,6 +79,8 @@ $a->equals($b); // false
 
 Scoped equality uses the same selections and strict raw value comparisons, excluding policy settings. An empty comparison scope is true; the all-component scope agrees with equals(). None of these comparisons asserts normalized resource identity.
 
+Explicit comparison conditions use the same selection contract; see [comparison conditions](http-uri-comparison.md). Existing scoped equality remains exact.
+
 ## Named structural composition
 
 ~~~php
