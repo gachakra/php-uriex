@@ -104,6 +104,47 @@ final class UriPathFormTest extends TestCase {
         yield ['a:b'];
     }
 
+    public function testUnchangedTransformationsReuseValidatedPath(): void {
+        foreach (['', '/', '/orders/123', '/.hidden/a../%2e/%2F'] as $raw) {
+            $path = UriPath::parse($raw);
+
+            self::assertSame($path, $path->withoutTrailingSlash());
+            self::assertSame($path, $path->collapseSlashes());
+            self::assertSame($path, $path->removeDotSegments());
+        }
+
+        $path = UriPath::parse('/a//../b/');
+
+        self::assertSame('/a//../b', $path->withoutTrailingSlash()->value());
+        self::assertSame('/a/../b/', $path->collapseSlashes()->value());
+        self::assertSame('/a/b/', $path->removeDotSegments()->value());
+        self::assertSame('/a//../b/', $path->value());
+    }
+
+    public function testDelegationGuardsPreserveCleanAndDotLikePaths(): void {
+        $base = HttpUri::parse(
+            'https://example.com:00443/old?#',
+            WhenRelativePathWithHost::ToAbsoluteRemovingDots,
+            RepeatedPathSlashes::Collapse,
+        );
+
+        foreach (['orders/123', '.hidden/a../.../%2f', '%2e/%2E%2E/b', '0'] as $raw) {
+            $uri = $base->withPath($raw);
+
+            self::assertSame('/' . $raw, $uri->path());
+            self::assertTrue($uri->equalsIncludingPolicies(unserialize(serialize($uri))));
+        }
+
+        self::assertSame('/orders/123', $base->withPath('orders/123')->normalize()->path());
+        self::assertSame('/.hidden/a../.../%2F', $base->withPath('.hidden/a../.../%2f')->normalize()->path());
+        self::assertSame('/b', $base->withPath('%2e/%2E%2E/b')->normalize()->path());
+        self::assertSame('/b', $base->withPath('a/../b')->path());
+        self::assertSame('/a/b', $base->withPath('a//../b')->path());
+        self::assertSame('/a/b', $base->withPath('/a//b')->path());
+        self::assertSame('', $base->withPath('')->path());
+        self::assertSame('/', $base->withPath('/')->path());
+    }
+
     public function testExistingPolicyOrderAndExplicitComposition(): void {
         $path = UriPath::parse('a//../b');
         $base = HttpUri::parse('https://example.com:00443/old?#', WhenRelativePathWithHost::ToAbsoluteRemovingDots,

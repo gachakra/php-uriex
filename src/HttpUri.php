@@ -680,7 +680,9 @@ final readonly class HttpUri implements Stringable {
             $host = self::lowerHost(self::normalizePercentEncoding($host));
         }
 
-        if (str_starts_with($path, '/')) {
+        // A complete literal dot segment in a rooted path must start with '/.'.
+        // Check after percent normalization, which can expose encoded dots.
+        if (str_starts_with($path, '/') && str_contains($path, '/.')) {
             $path = UriPath::parse($path)->removeDotSegments()->value();
         } elseif ($path === '' && $scheme !== null) {
             // Ordinary HTTP URI normalization, not an OPTIONS request-target operation.
@@ -834,7 +836,9 @@ final readonly class HttpUri implements Stringable {
             $intended = match ($policies->whenRelativePathWithHost) {
                 WhenRelativePathWithHost::Throw                    => throw new InvalidArgumentException('A host requires an empty or rooted URI path.'),
                 WhenRelativePathWithHost::ToAbsolutePreservingDots => $candidate,
-                WhenRelativePathWithHost::ToAbsoluteRemovingDots   => $candidate->withPath(UriPath::parse($candidate->path)->removeDotSegments()->value()),
+                WhenRelativePathWithHost::ToAbsoluteRemovingDots   => str_contains($candidate->path, '/.')
+                    ? $candidate->withPath(UriPath::parse($candidate->path)->removeDotSegments()->value())
+                    : $candidate,
             };
         }
 
@@ -879,12 +883,11 @@ final readonly class HttpUri implements Stringable {
     ): RawComponents {
         $raw = self::applyCase($raw, $policies->schemeAndHostCase);
 
-        if ($policies->repeatedPathSlashes === RepeatedPathSlashes::Collapse) {
-            $path = UriPath::parse($raw->path)->collapseSlashes()->value();
-
-            if ($path !== $raw->path) {
-                $raw = $raw->withPath($path);
-            }
+        // The enclosing candidate has already been checked. No repeated
+        // literal slash means Collapse cannot change its path.
+        if ($policies->repeatedPathSlashes === RepeatedPathSlashes::Collapse
+            && str_contains($raw->path, '//')) {
+            $raw = $raw->withPath(UriPath::parse($raw->path)->collapseSlashes()->value());
         }
 
         return $raw;

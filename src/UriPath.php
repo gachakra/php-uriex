@@ -230,7 +230,9 @@ final readonly class UriPath implements Stringable {
     public function withoutTrailingSlash(): self {
         $path = rtrim($this->path, '/');
 
-        return self::parse($path === '' && $this->isAbsolute() ? '/' : $path);
+        $path = $path === '' && $this->isAbsolute() ? '/' : $path;
+
+        return $path === $this->path ? $this : self::parse($path);
     }
 
     /**
@@ -244,7 +246,7 @@ final readonly class UriPath implements Stringable {
         $path = preg_replace('~/{2,}~', '/', $this->path)
             ?? throw new InvalidArgumentException('Unable to collapse URI path slashes.');
 
-        return self::parse($path);
+        return $path === $this->path ? $this : self::parse($path);
     }
 
     /**
@@ -285,7 +287,9 @@ final readonly class UriPath implements Stringable {
             }
         }
 
-        return self::parse('/' . implode('/', $output));
+        $path = '/' . implode('/', $output);
+
+        return $path === $this->path ? $this : self::parse($path);
     }
 
     /**
