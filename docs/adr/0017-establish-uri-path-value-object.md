@@ -38,4 +38,4 @@ The foundation adds inspection and exact equality without normalization, transfo
 
 ## Follow-up: strict lexical hierarchy (2026-12-11)
 
-[ADR 0021](0021-strict-lexical-path-hierarchy.md) proposes a concrete parent/child and ancestor/descendant contract for UriPath, preserving raw segment boundaries with an explicit root exception. Base operations and reference relativization remain separate proposals.
+[ADR 0021](0021-strict-lexical-path-hierarchy.md) adopts the concrete parent/child and ancestor/descendant contract for UriPath, preserving raw segment boundaries with an explicit root exception. Base operations and reference relativization remain separate proposals.
