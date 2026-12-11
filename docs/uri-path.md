@@ -174,10 +174,45 @@ $uri->withPath($path->value())->value(); // 'https://example.com/a/b'
 
 The order is deliberate; do not collapse empty segments before a dot operation that needs to interpret them. UriPath does not guarantee a valid enclosing URI or safe destination. See [ADR 0019](adr/0019-explicit-path-form-and-slash-transformations.md) and [PathForm.php](../examples/HttpUri/PathForm.php).
 
+## Strict lexical path hierarchy
+
+Use parent() to obtain the immediate parent as a UriPath, or null when no parent exists. isParentOf()/isChildOf() test direct edges; isAncestorOf()/isDescendantOf() test one or more edges. Predicates accept a UriPath or independently validated raw string, and no path is its own ancestor.
+
+~~~php
+use Notonza\PhpUriEx\UriPath;
+
+$section = UriPath::parse('/products');
+$path = UriPath::parse('/products/books/detail');
+
+$section->isAncestorOf($path); // true
+$section->isParentOf($path); // false
+$path->isDescendantOf($section); // true
+$path->parent()?->value(); // '/products/books'
+$section->isAncestorOf('/products-old'); // false
+~~~
+
+Remove the last literal slash and following segment for the parent, retaining root if the boundary is the first slash. Empty, root and a single-segment relative path have no parent. Root is an ancestor of every other rooted path; the empty value has no relationships. Absolute and relative paths are separate hierarchies.
+
+| Path | parent() raw value |
+| --- | --- |
+| empty | null |
+| / | null |
+| a | null |
+| /a | / |
+| /a/ | /a |
+| /a//b | /a/ |
+| //a | / |
+| ///a | // |
+| /a%2Fb | / |
+
+Both '/a' and '//a' have root as their direct parent because '/' is the rooted boundary. Parent depth is not simply count(segments()). Trailing slashes are significant: '/a/' is a parent of '/a//b', not '/a/b'. Compare explicitly transformed values if a route requires trailing-slash tolerance. Raw case, percent spelling, encoded slashes and literal dots remain unchanged. '/a/../b' is lexically below '/a'; this does not establish containment, authorization, resolution or routing equivalence.
+
+See [ADR 0021](adr/0021-strict-lexical-path-hierarchy.md) and [PathHierarchy.php](../examples/HttpUri/PathHierarchy.php).
+
 ## Serialization and security
 
 UriPath serializes its version-1 raw scalar value and validates restoration without conversions. This is independent of the HttpUri serialization format. Use only trusted serialized input. Library-owned URI-bearing arguments are sensitive; returned raw/decoded data, dumps and serialization are not redacted. URI path syntax or lexical structure does not establish filesystem containment, safe destinations, route equivalence or authorization.
 
-Empty-segment insertion, hierarchy and base operations are separate future increments.
+Empty-segment insertion and base operations are separate future increments.
 
 See [ADR 0017](adr/0017-establish-uri-path-value-object.md) and [PathInspection.php](../examples/HttpUri/PathInspection.php).

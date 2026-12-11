@@ -308,6 +308,36 @@ final readonly class UriPath implements Stringable {
     }
 
     /**
+     * Return the immediate lexical parent, without interpreting dot segments.
+     * Remove the final literal slash and segment, retaining root when needed.
+     * Empty, root and single-segment rootless paths have no parent.
+     *
+     * Example:
+     * UriPath::parse('/orders/items')->parent()?->value(); // '/orders'
+     * UriPath::parse('/orders/')->parent()?->value(); // '/orders'
+     * UriPath::parse('/')->parent(); // null
+     */
+    public function parent(): ?self {
+        $path = $this->parentPath();
+
+        return $path === null ? null : self::parse($path);
+    }
+
+    private function parentPath(): ?string {
+        if ($this->isEmpty() || $this->isRoot()) {
+            return null;
+        }
+
+        $boundary = strrpos($this->path, '/');
+
+        return match ($boundary) {
+            false   => null,
+            0       => '/',
+            default => substr($this->path, 0, $boundary),
+        };
+    }
+
+    /**
      * Return whether the path has no characters.
      *
      * Example:
@@ -369,6 +399,76 @@ final readonly class UriPath implements Stringable {
      */
     public function hasTrailingSlash(): bool {
         return str_ends_with($this->path, '/');
+    }
+
+    /**
+     * Return whether this path is the immediate lexical parent of another.
+     * Raw string operands are validated as standalone paths.
+     *
+     * Example:
+     * UriPath::parse('/orders')->isParentOf('/orders/items'); // true
+     * UriPath::parse('/orders')->isParentOf('/orders-old'); // false
+     *
+     * @throws InvalidArgumentException If the supplied raw path is invalid.
+     */
+    public function isParentOf(#[\SensitiveParameter] string|self $path): bool {
+        $other = is_string($path) ? self::parse($path) : $path;
+
+        return $this->path === $other->parentPath();
+    }
+
+    /**
+     * Return whether this path is an immediate lexical child of another.
+     *
+     * Example:
+     * UriPath::parse('/orders/items')->isChildOf('/orders'); // true
+     *
+     * @throws InvalidArgumentException If the supplied raw path is invalid.
+     */
+    public function isChildOf(#[\SensitiveParameter] string|self $path): bool {
+        $other = is_string($path) ? self::parse($path) : $path;
+
+        return $other->isParentOf($this);
+    }
+
+    /**
+     * Return whether this path is a strict lexical ancestor of another.
+     * Root is an ancestor of every other rooted path; empty has no relations.
+     * Otherwise require an exact raw prefix followed by a literal slash.
+     * Preserve trailing and repeated slashes, dots and percent spelling.
+     *
+     * Example:
+     * UriPath::parse('/orders')->isAncestorOf('/orders/items/1'); // true
+     * UriPath::parse('/orders/')->isAncestorOf('/orders/items'); // false
+     *
+     * @throws InvalidArgumentException If the supplied raw path is invalid.
+     */
+    public function isAncestorOf(#[\SensitiveParameter] string|self $path): bool {
+        $other = is_string($path) ? self::parse($path) : $path;
+
+        if ($this->isEmpty()) {
+            return false;
+        }
+
+        if ($this->isRoot()) {
+            return $other->isAbsolute() && !$other->isRoot();
+        }
+
+        return str_starts_with($other->path, $this->path . '/');
+    }
+
+    /**
+     * Return whether this path is a strict lexical descendant of another.
+     *
+     * Example:
+     * UriPath::parse('/orders/items/1')->isDescendantOf('/orders'); // true
+     *
+     * @throws InvalidArgumentException If the supplied raw path is invalid.
+     */
+    public function isDescendantOf(#[\SensitiveParameter] string|self $path): bool {
+        $other = is_string($path) ? self::parse($path) : $path;
+
+        return $other->isAncestorOf($this);
     }
 
     /**
