@@ -90,6 +90,98 @@ final readonly class UriPath implements Stringable {
     }
 
     /**
+     * Join a raw path after this path. Empty operands are identities.
+     * Share one slash when both operands supply a junction slash; insert one
+     * when neither does. Preserve all other raw characters.
+     * A rooted suffix does not replace the receiver.
+     *
+     * Example:
+     * UriPath::parse('/shop/')->append('items/detail')->value(); // '/shop/items/detail'
+     *
+     * @throws InvalidArgumentException If the supplied raw path is invalid.
+     */
+    public function append(#[\SensitiveParameter] string|self $path): self {
+        $suffix = is_string($path) ? self::parse($path) : $path;
+
+        return self::parse(self::join($this->path, $suffix->path));
+    }
+
+    /**
+     * Join a raw path before this path. Empty operands are identities.
+     * Preserve rooted form if either operand is rooted.
+     * Share or insert a single junction slash, as in append().
+     *
+     * Example:
+     * UriPath::parse('/shop/items')->prepend('api')->value(); // '/api/shop/items'
+     *
+     * @throws InvalidArgumentException If the supplied raw path is invalid.
+     */
+    public function prepend(#[\SensitiveParameter] string|self $path): self {
+        $prefix = is_string($path) ? self::parse($path) : $path;
+
+        $joined = self::join($prefix->path, $this->path);
+
+        if ($this->isAbsolute() && !$prefix->isAbsolute() && !str_starts_with($joined, '/')) {
+            $joined = '/' . $joined;
+        }
+
+        return self::parse($joined);
+    }
+
+    /**
+     * Append one nonempty segment of unencoded byte data.
+     * Encode the data once using rawurlencode(); do not interpret slashes
+     * or percent signs as existing URI syntax.
+     *
+     * Example:
+     * UriPath::parse('/products')->appendSegment('a/b')->value(); // '/products/a%2Fb'
+     *
+     * @throws InvalidArgumentException If the segment is empty.
+     */
+    public function appendSegment(#[\SensitiveParameter] string $segment): self {
+        return $this->append(self::encodeSegment($segment));
+    }
+
+    /**
+     * Prepend one nonempty segment of unencoded byte data.
+     * Apply the same encoding and joining contracts as appendSegment() and prepend().
+     *
+     * Example:
+     * UriPath::parse('/items')->prependSegment('my shop')->value(); // '/my%20shop/items'
+     *
+     * @throws InvalidArgumentException If the segment is empty.
+     */
+    public function prependSegment(#[\SensitiveParameter] string $segment): self {
+        return $this->prepend(self::encodeSegment($segment));
+    }
+
+    private static function encodeSegment(#[\SensitiveParameter] string $segment): string {
+        if ($segment === '') {
+            throw new InvalidArgumentException('Segment data must be nonempty.');
+        }
+
+        return rawurlencode($segment);
+    }
+
+    private static function join(
+        #[\SensitiveParameter] string $left,
+        #[\SensitiveParameter] string $right,
+    ): string {
+        if ($left === '' || $right === '') {
+            return $left . $right;
+        }
+
+        $leftSlash  = str_ends_with($left, '/');
+        $rightSlash = str_starts_with($right, '/');
+
+        if ($leftSlash && $rightSlash) {
+            return $left . substr($right, 1);
+        }
+
+        return $left . ($leftSlash || $rightSlash ? '' : '/') . $right;
+    }
+
+    /**
      * Return whether the path has no characters.
      *
      * Example:
