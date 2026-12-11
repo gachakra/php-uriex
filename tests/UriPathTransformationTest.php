@@ -10,6 +10,7 @@ use Notonza\PhpUriEx\RepeatedPathSlashes;
 use Notonza\PhpUriEx\UriPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use SensitiveParameterValue;
 
 final class UriPathTransformationTest extends TestCase {
 
@@ -111,6 +112,61 @@ final class UriPathTransformationTest extends TestCase {
     public static function segmentMethods(): iterable {
         yield ['appendSegment'];
         yield ['prependSegment'];
+    }
+
+    public function testJoiningTransformsTheReceiverForm(): void {
+        $relative = UriPath::parse('a');
+        $absolute = UriPath::parse('/b');
+
+        self::assertSame('a/b', $relative->append($absolute)->value());
+        self::assertSame('/a/b', $absolute->prepend($relative)->value());
+        self::assertSame('a', $relative->value());
+        self::assertSame('/b', $absolute->value());
+    }
+
+    public function testTransformationArgumentsAreRedacted(): void {
+        $original = (string) ini_get('zend.exception_ignore_args');
+        ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $path = UriPath::parse('/fixture-secret-receiver');
+            $operations = [
+                'append'         => static fn() => $path->append('fixture-secret-operand?'),
+                'prepend'        => static fn() => $path->prepend("fixture-secret-operand\0"),
+                'appendSegment'  => static fn() => $path->appendSegment(''),
+                'prependSegment' => static fn() => $path->prependSegment(''),
+            ];
+
+            foreach ($operations as $method => $operation) {
+                try {
+                    $operation();
+                    self::fail('Expected InvalidArgumentException.');
+                } catch (InvalidArgumentException $exception) {
+                    self::assertStringNotContainsString('fixture-secret', $exception->getMessage());
+                    self::assertStringNotContainsString('fixture-secret', $exception->getTraceAsString());
+
+                    $found = false;
+                    foreach ($exception->getTrace() as $frame) {
+                        if (($frame['class'] ?? null) !== UriPath::class) {
+                            continue;
+                        }
+
+                        if ($frame['function'] === $method) {
+                            $found = true;
+                        }
+
+                        foreach ($frame['args'] ?? [] as $argument) {
+                            self::assertInstanceOf(SensitiveParameterValue::class, $argument);
+                        }
+
+                        self::assertNotEmpty($frame['args']);
+                    }
+                    self::assertTrue($found);
+                }
+            }
+        } finally {
+            ini_set('zend.exception_ignore_args', $original);
+        }
     }
 
     public function testExplicitCompositionWithHttpUri(): void {

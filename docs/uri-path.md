@@ -81,7 +81,16 @@ UriPath::parse('/a//')->append('//b')->value(); // '/a///b'
 UriPath::parse('/')->prepend('api')->value();  // '/api/'
 ~~~
 
-Joining can deliberately use a terminal slash as a junction delimiter. It is not exact concatenation of segment lists, slash normalization or RFC reference resolution. Dot segments and percent spelling are not normalized.
+Joining is a receiver-oriented transformation, not a symmetric binary operation. Appending a rooted suffix to a nonempty relative receiver does not introduce a root. Prepending a rootless prefix to a rooted receiver does not remove its rooted form; a rooted prefix can root a rootless receiver.
+
+~~~php
+use Notonza\PhpUriEx\UriPath;
+
+UriPath::parse('a')->append('/b')->value(); // 'a/b'
+UriPath::parse('/b')->prepend('a')->value(); // '/a/b'
+~~~
+
+These calls transform different receivers, even though the fragments occur in the same order. Joining can deliberately use a terminal slash as a junction delimiter. It is not exact concatenation of segment lists, slash normalization or RFC reference resolution. Dot segments and percent spelling are not normalized.
 
 appendSegment() and prependSegment() accept one nonempty string of unencoded byte data and encode it once using rawurlencode(), then apply the same joining rules. An empty data string is rejected rather than treated as a missing raw path. Use raw path operands for already encoded text.
 

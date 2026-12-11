@@ -169,4 +169,4 @@ The conditional host/path policy is implemented under ADR 0007 and the checked r
 
 ## Follow-up: path joining and segment data (2026-12-11)
 
-[ADR 0018](0018-explicit-path-joining-and-segment-encoding.md) proposes the first UriPath transformation increment: raw path joining and explicit encoding of nonempty segment data. Slash and form transformations, hierarchy and base operations remain separate decisions.
+[ADR 0018](0018-explicit-path-joining-and-segment-encoding.md) adopts the first UriPath transformation increment: raw path joining and explicit encoding of nonempty segment data. Slash and form transformations, hierarchy and base operations remain separate decisions.

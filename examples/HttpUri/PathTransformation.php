@@ -19,6 +19,10 @@ assert(UriPath::parse('/a//')->append('//b')->value() === '/a///b');
 assert(UriPath::parse('/items')->append('a%2Fb')->value() === '/items/a%2Fb');
 assert(UriPath::parse('/items')->appendSegment('a%2Fb')->value() === '/items/a%252Fb');
 
+// The receiver's path form matters, even with the same ordered fragments.
+assert(UriPath::parse('a')->append('/b')->value() === 'a/b');
+assert(UriPath::parse('/b')->prepend('a')->value() === '/a/b');
+
 // Joining path data is not reference resolution.
 assert(UriPath::parse('/shop/items')->append('../orders')->value() === '/shop/items/../orders');
 assert(HttpUri::parse('https://example.com/shop/items')->resolve(HttpUri::parse('../orders'))->path() === '/orders');

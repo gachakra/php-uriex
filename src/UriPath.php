@@ -93,7 +93,8 @@ final readonly class UriPath implements Stringable {
      * Join a raw path after this path. Empty operands are identities.
      * Share one slash when both operands supply a junction slash; insert one
      * when neither does. Preserve all other raw characters.
-     * A rooted suffix does not replace the receiver.
+     * A nonempty receiver retains its path form; a rooted suffix does not
+     * replace or root a rootless receiver. An empty receiver adopts the suffix.
      *
      * Example:
      * UriPath::parse('/shop/')->append('items/detail')->value(); // '/shop/items/detail'
@@ -108,8 +109,10 @@ final readonly class UriPath implements Stringable {
 
     /**
      * Join a raw path before this path. Empty operands are identities.
-     * Preserve rooted form if either operand is rooted.
+     * Preserve rooted receiver form even with a rootless prefix. A rooted prefix
+     * can root a rootless receiver; an empty receiver adopts the prefix.
      * Share or insert a single junction slash, as in append().
+     * This transforms the receiver, not an interchangeable ordered binary join.
      *
      * Example:
      * UriPath::parse('/shop/items')->prepend('api')->value(); // '/api/shop/items'

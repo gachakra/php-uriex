@@ -1,6 +1,6 @@
 # ADR 0018: Explicit path joining and segment encoding
 
-- Status: Proposed (implemented candidate for review)
+- Status: Accepted (implementation under independent review)
 - Date: 2026-12-11
 - Related: [ADR 0004](0004-path-structure-and-relative-references.md), [ADR 0006](0006-compose-uri-component-value-objects-and-operation-families.md), [ADR 0008](0008-distinguish-raw-decoded-encoded-and-normalized-representations.md), [ADR 0017](0017-establish-uri-path-value-object.md)
 
@@ -8,7 +8,7 @@
 
 Route construction and endpoint customization need to combine path fragments and insert individual application values without turning encoded data into structural delimiters. ADR 0017 establishes a lossless raw segment view; joining is a deliberate transformation, not an inspection or reference-resolution operation.
 
-## Proposed contract
+## Decision
 
 Add immutable append(string|self $path), prepend(string|self $path), appendSegment(string $segment) and prependSegment(string $segment). Raw path inputs may have either form and may include multiple segments. Validate a string operand independently before joining; validate the resulting raw path using the existing UriPath factory. No URI policy, normalization, dot-segment removal or reference resolution is applied. A rooted suffix never replaces a nonempty receiver.
 
@@ -25,6 +25,19 @@ Join two nonempty raw path strings at one junction: insert one slash if neither 
 | /a// | //b | /a///b | //b/a// |
 | //a | b | //a/b | /b//a |
 
+### Receiver-oriented transformation
+
+Appending a rooted suffix to a relative path and prepending a relative prefix to a rooted path are different transformations of different receivers. The operations are not a single ordered binary join with interchangeable invocation forms.
+
+~~~php
+use Notonza\PhpUriEx\UriPath;
+
+UriPath::parse('a')->append('/b')->value(); // 'a/b'
+UriPath::parse('/b')->prepend('a')->value(); // '/a/b'
+~~~
+
+Append retains the nonempty receiver's form because a suffix contributes path data, not a new root. Prepending a rootless prefix must not silently de-root a rooted receiver. A rooted prefix can explicitly introduce rooted form to a rootless receiver. An empty receiver adopts the operand's form. This is a receiver-oriented form contract, not an alternative junction algorithm. Operand-reversal equality is not promised. Pure ordered joining would lose rootedness when prepending a rootless prefix to a rooted receiver; rooting whenever either operand is rooted would change a rootless receiver when appending a rooted suffix.
+
 The segment methods accept one nonempty string of unencoded bytes, encode with rawurlencode(), then use the same joining contract. Slash, percent, query/fragment delimiters, spaces and arbitrary bytes are data, not existing raw syntax. Dot and dot-dot strings remain literal dot segments; percent encoding is not a traversal defense. Empty data is rejected explicitly rather than treating it as an absent raw operand or selecting an ambiguous empty-segment insertion rule. Explicit empty-segment construction can be considered separately; existing raw empty segments remain supported.
 
 ## Alternatives
@@ -37,4 +50,4 @@ The segment methods accept one nonempty string of unencoded bytes, encode with r
 
 ## Scope and consequences
 
-No changes to HttpUri signatures, maintained policies, native validation or either serialization contract. Insertion into HttpUri still uses its checked construction boundary. Leading/trailing slash transformation, form conversion, empty-segment insertion, hierarchy and base operations remain separate decisions. No general associativity or resolution equivalence is promised. The proposal is implemented on a development branch for maintainer and independent review; it does not establish a released API.
+No changes to HttpUri signatures, maintained policies, native validation or either serialization contract. Insertion into HttpUri still uses its checked construction boundary. Leading/trailing slash transformation, form conversion, empty-segment insertion, hierarchy and base operations remain separate decisions. No general associativity or resolution equivalence is promised. The maintainer accepted the receiver-oriented contract on 2026-12-11 following architecture review. Implementation is subject to independent review before merging; adoption does not establish a released API.
