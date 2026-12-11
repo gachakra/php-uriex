@@ -35,8 +35,9 @@ final readonly class UriPath implements Stringable {
         RepeatedPathSlashes $slashes = RepeatedPathSlashes::Preserve,
     ): self {
         if ($slashes === RepeatedPathSlashes::Collapse) {
-            // A nonempty literal slash run remains a slash. No malformed
-            // path character or percent triplet can be repaired by this operation.
+            // Intentionally collapse before validation (ADR 0020).
+            // Collapsing literal slash runs preserves raw path syntax validity,
+            // so validating both before and after collapse is redundant.
             $path = preg_replace('~/{2,}~', '/', $path)
                 ?? throw new InvalidArgumentException('Unable to collapse URI path slashes.');
         }
