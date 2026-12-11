@@ -11,6 +11,22 @@ $path->segments();        // ['products', 'a%2Fb', '', '']
 $path->decodedSegments(); // ['products', 'a/b', '', '']
 ~~~
 
+## Construction-time slash collapse
+
+By default parse() preserves every raw slash. An explicit RepeatedPathSlashes::Collapse choice collapses repeated literal slash runs before validating the resulting component. It does not remove dots, decode escapes or reinterpret the input as a complete URI reference.
+
+~~~php
+use Notonza\PhpUriEx\RepeatedPathSlashes;
+use Notonza\PhpUriEx\UriPath;
+
+UriPath::parse('//a///b/')->value(); // '//a///b/'
+$path = UriPath::parse('//a///b/', RepeatedPathSlashes::Collapse);
+$path->value(); // '/a/b/'
+$path->append('//c')->value(); // '/a/b//c'
+~~~
+
+The construction choice is not retained as a policy, and serialization still contains only the raw value and schema version. Invalid raw path syntax remains rejected; slash collapse cannot erase non-slash bytes or repair an interrupted percent triplet. URI role validation remains the responsibility of HttpUri. See [ADR 0020](adr/0020-collapse-path-slashes-before-component-validation.md).
+
 ## Path form and segments
 
 | Raw path | segments() | Form |
