@@ -185,6 +185,114 @@ final readonly class UriPath implements Stringable {
     }
 
     /**
+     * Ensure rooted form, including converting an empty path to root.
+     * Preserve existing leading slash runs and literal dot segments.
+     *
+     * Example:
+     * UriPath::parse('../orders')->toAbsolute()->value(); // '/../orders'
+     * UriPath::parse('')->toAbsolute()->value(); // '/'
+     */
+    public function toAbsolute(): self {
+        return $this->hasLeadingSlash() ? $this : self::parse('/' . $this->path);
+    }
+
+    /**
+     * Remove the entire leading literal slash run.
+     * Slash-only paths become empty; the result is not a resolved reference.
+     *
+     * Example:
+     * UriPath::parse('//orders/')->toRelative()->value(); // 'orders/'
+     * UriPath::parse('/')->toRelative()->value(); // ''
+     */
+    public function toRelative(): self {
+        return $this->hasLeadingSlash() ? self::parse(ltrim($this->path, '/')) : $this;
+    }
+
+    /**
+     * Ensure a trailing literal slash without collapsing existing slashes.
+     * The empty path becomes root.
+     *
+     * Example:
+     * UriPath::parse('orders')->withTrailingSlash()->value(); // 'orders/'
+     */
+    public function withTrailingSlash(): self {
+        return $this->hasTrailingSlash() ? $this : self::parse($this->path . '/');
+    }
+
+    /**
+     * Remove trailing literal slashes, preserving root for slash-only paths.
+     * An empty path stays empty. Use toRelative() to remove a slash-only root.
+     *
+     * Example:
+     * UriPath::parse('/orders///')->withoutTrailingSlash()->value(); // '/orders'
+     * UriPath::parse('///')->withoutTrailingSlash()->value(); // '/'
+     */
+    public function withoutTrailingSlash(): self {
+        $path = rtrim($this->path, '/');
+
+        $path = $path === '' && $this->isAbsolute() ? '/' : $path;
+
+        return $path === $this->path ? $this : self::parse($path);
+    }
+
+    /**
+     * Replace each repeated literal slash run with one slash.
+     * Do not decode escapes or remove dot segments.
+     *
+     * Example:
+     * UriPath::parse('//a///b/%2f//')->collapseSlashes()->value(); // '/a/b/%2f/'
+     */
+    public function collapseSlashes(): self {
+        $path = preg_replace('~/{2,}~', '/', $this->path)
+            ?? throw new InvalidArgumentException('Unable to collapse URI path slashes.');
+
+        return $path === $this->path ? $this : self::parse($path);
+    }
+
+    /**
+     * Remove complete literal dot segments from a rooted path using RFC 3986
+     * section 5.2.4 semantics. Keep empty segments unless consumed by dot removal.
+     * Empty paths are unchanged; rootless paths require an explicit form decision.
+     *
+     * Example:
+     * UriPath::parse('/a//../b')->removeDotSegments()->value(); // '/a/b'
+     * UriPath::parse('../orders')->toAbsolute()->removeDotSegments()->value(); // '/orders'
+     *
+     * @throws InvalidArgumentException If the path is nonempty and rootless.
+     */
+    public function removeDotSegments(): self {
+        if ($this->isEmpty()) {
+            return $this;
+        }
+
+        if (!$this->isAbsolute()) {
+            throw new InvalidArgumentException('Dot segment removal requires a rooted URI path.');
+        }
+
+        $segments = $this->segments();
+        $last     = count($segments) - 1;
+        $output   = [];
+
+        foreach ($segments as $index => $segment) {
+            if ($segment === '.' || $segment === '..') {
+                if ($segment === '..') {
+                    array_pop($output);
+                }
+
+                if ($index === $last) {
+                    $output[] = '';
+                }
+            } else {
+                $output[] = $segment;
+            }
+        }
+
+        $path = '/' . implode('/', $output);
+
+        return $path === $this->path ? $this : self::parse($path);
+    }
+
+    /**
      * Return whether the path has no characters.
      *
      * Example:

@@ -105,10 +105,63 @@ $path->appendSegment('a%2Fb')->value(); // '/products/a%252Fb'
 
 Literal dot and dot-dot data remain dot segments. Joining and encoding do not establish routing equivalence, containment or authorization. The existing HttpUri construction and maintained policies still govern insertion of the resulting value. See [ADR 0018](adr/0018-explicit-path-joining-and-segment-encoding.md) and [PathTransformation.php](../examples/HttpUri/PathTransformation.php).
 
+## Explicit path form and slash transformations
+
+The following methods return a new path value (or an unchanged immutable value) without applying any HttpUri policy.
+
+| Method | Contract |
+| --- | --- |
+| toAbsolute() | Ensure a leading slash; empty becomes root |
+| toRelative() | Remove all leading slashes; slash-only becomes empty |
+| withTrailingSlash() | Ensure a trailing slash; empty becomes root |
+| withoutTrailingSlash() | Remove trailing slashes, retaining root for slash-only paths |
+| collapseSlashes() | Replace repeated literal slash runs with one slash |
+| removeDotSegments() | Remove literal dot segments of a rooted path; empty is unchanged, nonempty rootless input is rejected |
+
+~~~php
+use Notonza\PhpUriEx\UriPath;
+
+$path = UriPath::parse('../orders//');
+
+$path->toAbsolute()->value(); // '/../orders//'
+$path->toAbsolute()->removeDotSegments()->value(); // '/orders//'
+$path->toAbsolute()->removeDotSegments()->withoutTrailingSlash()->value(); // '/orders'
+
+UriPath::parse('//a///b/')->toRelative()->value(); // 'a///b/'
+UriPath::parse('//a///b/')->collapseSlashes()->value(); // '/a/b/'
+UriPath::parse('')->toAbsolute()->value(); // '/'
+UriPath::parse('/')->toRelative()->value(); // ''
+UriPath::parse('///')->withoutTrailingSlash()->value(); // '/'
+~~~
+
+Form conversion is not reference resolution and is not generally reversible. In particular, removing the leading run can discard empty segments and return a rootless first segment containing a colon. Trailing removal preserves rootedness, unlike transient optional-authority-path rendering. No method decodes percent escapes. Dot removal considers complete literal dot segments only and preserves other raw spelling and empty segments except where dot processing consumes them. Use an explicit form conversion or actual reference resolution for a rootless input rather than silently discarding leading parents.
+
+### Explicit transformations and maintained policies
+
+UriPath provides the transformation; HttpUri determines when a maintained policy applies. Existing conditional rooting and dot removal apply only to nonempty rootless paths supplied with a nonempty host. The policy's existing validation order is unchanged. Explicit transformations can be composed before checked insertion.
+
+~~~php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\RepeatedPathSlashes;
+use Notonza\PhpUriEx\UriPath;
+use Notonza\PhpUriEx\WhenRelativePathWithHost;
+
+$path = UriPath::parse('a//../b');
+$path->toAbsolute()->removeDotSegments()->collapseSlashes()->value(); // '/a/b'
+$path->toAbsolute()->collapseSlashes()->removeDotSegments()->value(); // '/b'
+
+$uri = HttpUri::parse('https://example.com/old', WhenRelativePathWithHost::ToAbsoluteRemovingDots,
+    RepeatedPathSlashes::Collapse);
+
+$uri->withPath($path->value())->value(); // 'https://example.com/a/b'
+~~~
+
+The order is deliberate; do not collapse empty segments before a dot operation that needs to interpret them. UriPath does not guarantee a valid enclosing URI or safe destination. See [ADR 0019](adr/0019-explicit-path-form-and-slash-transformations.md) and [PathForm.php](../examples/HttpUri/PathForm.php).
+
 ## Serialization and security
 
 UriPath serializes its version-1 raw scalar value and validates restoration without conversions. This is independent of the HttpUri serialization format. Use only trusted serialized input. Library-owned URI-bearing arguments are sensitive; returned raw/decoded data, dumps and serialization are not redacted. URI path syntax or lexical structure does not establish filesystem containment, safe destinations, route equivalence or authorization.
 
-Explicit slash transformation, form conversion, empty-segment insertion, hierarchy and base operations are separate future increments.
+Empty-segment insertion, hierarchy and base operations are separate future increments.
 
 See [ADR 0017](adr/0017-establish-uri-path-value-object.md) and [PathInspection.php](../examples/HttpUri/PathInspection.php).

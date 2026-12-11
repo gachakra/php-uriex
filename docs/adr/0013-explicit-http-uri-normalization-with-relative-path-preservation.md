@@ -33,3 +33,7 @@ Normalization remains separate from resolution, representation, replacement and 
 ## Follow-up: initial stable scope and implementation status (2026-12-10)
 
 Implemented and merged in [PR #29](https://github.com/gachakra/php-uriex/pull/29). The [independent review](https://github.com/gachakra/php-uriex/pull/29#pullrequestreview-6266512081) reported all 256 percent-encoded byte values across five components and 19,680 generated normalization inputs, including 474 expected role-conflict rejections. It independently verified idempotence, policy interactions, serialized restoration and normalization/resolution non-commutativity on PHP 8.5.0, 8.5.13 and 8.6.0. The [matching CI](https://github.com/gachakra/php-uriex/actions/runs/48369795890) passed. These are reported verification results at that reviewed revision, not blanket claims for future revisions.
+
+## Follow-up: explicit path transformation capability (2026-12-11)
+
+[ADR 0019](0019-explicit-path-form-and-slash-transformations.md) proposes explicit UriPath form, slash and rooted literal dot-segment operations and delegation of the existing dot-removal and slash-collapse implementation from HttpUri. The path owns the transformation capability; HttpUri retains applicability, validation order, final URI roles and maintained policy semantics. No existing policy or serialization contract changes are proposed.

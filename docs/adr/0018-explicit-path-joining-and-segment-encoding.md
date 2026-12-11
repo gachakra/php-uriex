@@ -51,3 +51,7 @@ The segment methods accept one nonempty string of unencoded bytes, encode with r
 ## Scope and consequences
 
 No changes to HttpUri signatures, maintained policies, native validation or either serialization contract. Insertion into HttpUri still uses its checked construction boundary. Leading/trailing slash transformation, form conversion, empty-segment insertion, hierarchy and base operations remain separate decisions. No general associativity or resolution equivalence is promised. The maintainer accepted the receiver-oriented contract on 2026-12-11 following architecture review. Implementation is subject to independent review before merging; adoption does not establish a released API.
+
+## Follow-up: explicit path transformation capability (2026-12-11)
+
+[ADR 0019](0019-explicit-path-form-and-slash-transformations.md) proposes explicit UriPath form, slash and rooted literal dot-segment operations and delegation of the existing dot-removal and slash-collapse implementation from HttpUri. The path owns the transformation capability; HttpUri retains applicability, validation order, final URI roles and maintained policy semantics. No existing policy or serialization contract changes are proposed.
