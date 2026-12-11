@@ -35,3 +35,7 @@ The foundation adds inspection and exact equality without normalization, transfo
 ## Follow-up: explicit path transformation capability (2026-12-11)
 
 [ADR 0019](0019-explicit-path-form-and-slash-transformations.md) proposes explicit UriPath form, slash and rooted literal dot-segment operations and delegation of the existing dot-removal and slash-collapse implementation from HttpUri. The path owns the transformation capability; HttpUri retains applicability, validation order, final URI roles and maintained policy semantics. No existing policy or serialization contract changes are proposed.
+
+## Follow-up: strict lexical hierarchy (2026-12-11)
+
+[ADR 0021](0021-strict-lexical-path-hierarchy.md) adopts the concrete parent/child and ancestor/descendant contract for UriPath, preserving raw segment boundaries with an explicit root exception. Base operations and reference relativization remain separate proposals.

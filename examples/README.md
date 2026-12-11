@@ -25,6 +25,7 @@ The scripts complete silently when their assertions pass.
 | [PathInspection](HttpUri/PathInspection.php) | Raw and decoded path segments and path form |
 | [PathTransformation](HttpUri/PathTransformation.php) | Join path fragments and encode application segment data |
 | [PathForm](HttpUri/PathForm.php) | Explicit path form, slash and literal dot transformations |
+| [PathHierarchy](HttpUri/PathHierarchy.php) | Strict lexical path ancestry and navigation structure |
 | [Composition](HttpUri/Composition.php) | Request references, endpoint extraction, display and scoped comparison |
 | [RouteComparison](HttpUri/RouteComparison.php) | Explicit trailing-slash comparison for navigation state |
 | [EndpointReplacement](HttpUri/EndpointReplacement.php) | Change endpoints while preserving path and query |
