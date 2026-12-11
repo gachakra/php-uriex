@@ -222,6 +222,17 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
+     * Return the current raw path as an independent immutable component value.
+     * No receiver policy or pre-policy history is transferred.
+     *
+     * Example:
+     * HttpUri::parse('/a//b/')->uriPath()->segments(); // ['a', '', 'b', '']
+     */
+    public function uriPath(): UriPath {
+        return UriPath::parse($this->path());
+    }
+
+    /**
      * Return the raw query without its delimiter, or null if absent.
      *
      * Example:

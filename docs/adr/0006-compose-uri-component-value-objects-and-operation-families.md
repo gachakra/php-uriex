@@ -204,3 +204,7 @@ These proposals do not alter the initial stable scope in ADR 0014.
 ## Follow-up: presence-based component overlay (2026-12-11)
 
 [ADR 0016](0016-presence-based-component-overlay.md) adopts presence-based overlay and its scoped variants. The earlier proposal is resolved for single-donor operations; exact replacement and the other unadopted proposals remain unchanged.
+
+## Follow-up: UriPath foundation (2026-12-11)
+
+[ADR 0017](0017-establish-uri-path-value-object.md) adopts the standalone raw path value, path-form predicates, raw and decoded segment inspection and HttpUri::uriPath(). Path transformations, hierarchy, base operations and component-object input types remain separate proposals.

@@ -22,6 +22,7 @@ The scripts complete silently when their assertions pass.
 | Example | Application use |
 | --- | --- |
 | [Inspection](HttpUri/Inspection.php) | Presence, scheme classification, raw values |
+| [PathInspection](HttpUri/PathInspection.php) | Raw and decoded path segments and path form |
 | [Composition](HttpUri/Composition.php) | Request references, endpoint extraction, display and scoped comparison |
 | [RouteComparison](HttpUri/RouteComparison.php) | Explicit trailing-slash comparison for navigation state |
 | [EndpointReplacement](HttpUri/EndpointReplacement.php) | Change endpoints while preserving path and query |
