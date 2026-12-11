@@ -94,4 +94,4 @@ Standalone operations may produce path values incompatible with a particular URI
 
 ## Follow-up: collapse during component construction (2026-12-11)
 
-[ADR 0020](0020-collapse-path-slashes-before-component-validation.md) proposes eliminating the intermediate UriPath validation for actual repeated-slash conversions by applying the explicit collapse choice during UriPath::parse(). This is a narrowly scoped validation-order decision; the benchmark evidence above remains historical, and the enclosing URI and dot-removal validation contracts remain unchanged.
+[ADR 0020](0020-collapse-path-slashes-before-component-validation.md) accepts elimination of the intermediate UriPath validation for actual repeated-slash conversions by applying the explicit collapse choice during UriPath::parse(). This is a narrowly scoped validation-order decision; the benchmark evidence above remains historical, and the enclosing URI and dot-removal validation contracts remain unchanged.
