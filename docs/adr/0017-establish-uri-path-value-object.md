@@ -27,3 +27,7 @@ Expose HttpUri::uriPath() alongside unchanged path(): string. Extract the curren
 ## Consequences
 
 The foundation adds inspection and exact equality without normalization, transformations, hierarchy or base interpretation. No new dependency or maintained policy is introduced. Path form is distinct from absolute URI classification and lexical paths do not establish authorization. Future transformations must preserve this segment contract or explicitly document their changes. See [UriPath guide](../uri-path.md).
+
+## Follow-up: path joining and segment data (2026-12-11)
+
+[ADR 0018](0018-explicit-path-joining-and-segment-encoding.md) adopts the first UriPath transformation increment: raw path joining and explicit encoding of nonempty segment data. Slash and form transformations, hierarchy and base operations remain separate decisions.

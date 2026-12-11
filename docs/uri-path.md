@@ -66,10 +66,49 @@ HttpUri::parse('https://preview.example.com')->withPath($path->value())->value()
 
 Inserting this standalone rootless path into a hostless HttpUri is rejected by checked construction; a host-bearing receiver with the default policies roots it as path data without changing the host.
 
+## Path joining and segment data
+
+Use append() or prepend() to join raw path fragments (string or UriPath). Both operands are validated as raw paths; a rooted suffix does not replace the receiver. Empty raw paths are identities. For two nonempty operands, insert a slash if neither provides one at the junction, keep a single supplied junction slash, or share one slash if both supply one. All other characters are preserved. Append keeps the nonempty receiver's form; prepend preserves rooted form if either operand is rooted.
+
+~~~php
+use Notonza\PhpUriEx\UriPath;
+
+$path = UriPath::parse('/shop/items');
+$path->append('orders')->value(); // '/shop/items/orders'
+$path->prepend('api')->value();   // '/api/shop/items'
+
+UriPath::parse('/a//')->append('//b')->value(); // '/a///b'
+UriPath::parse('/')->prepend('api')->value();  // '/api/'
+~~~
+
+Joining is a receiver-oriented transformation, not a symmetric binary operation. Appending a rooted suffix to a nonempty relative receiver does not introduce a root. Prepending a rootless prefix to a rooted receiver does not remove its rooted form; a rooted prefix can root a rootless receiver.
+
+~~~php
+use Notonza\PhpUriEx\UriPath;
+
+UriPath::parse('a')->append('/b')->value(); // 'a/b'
+UriPath::parse('/b')->prepend('a')->value(); // '/a/b'
+~~~
+
+These calls transform different receivers, even though the fragments occur in the same order. Joining can deliberately use a terminal slash as a junction delimiter. It is not exact concatenation of segment lists, slash normalization or RFC reference resolution. Dot segments and percent spelling are not normalized.
+
+appendSegment() and prependSegment() accept one nonempty string of unencoded byte data and encode it once using rawurlencode(), then apply the same joining rules. An empty data string is rejected rather than treated as a missing raw path. Use raw path operands for already encoded text.
+
+~~~php
+use Notonza\PhpUriEx\UriPath;
+
+$path = UriPath::parse('/products');
+$path->append('a%2Fb')->value();        // '/products/a%2Fb'
+$path->appendSegment('a/b')->value();   // '/products/a%2Fb'
+$path->appendSegment('a%2Fb')->value(); // '/products/a%252Fb'
+~~~
+
+Literal dot and dot-dot data remain dot segments. Joining and encoding do not establish routing equivalence, containment or authorization. The existing HttpUri construction and maintained policies still govern insertion of the resulting value. See [ADR 0018](adr/0018-explicit-path-joining-and-segment-encoding.md) and [PathTransformation.php](../examples/HttpUri/PathTransformation.php).
+
 ## Serialization and security
 
 UriPath serializes its version-1 raw scalar value and validates restoration without conversions. This is independent of the HttpUri serialization format. Use only trusted serialized input. Library-owned URI-bearing arguments are sensitive; returned raw/decoded data, dumps and serialization are not redacted. URI path syntax or lexical structure does not establish filesystem containment, safe destinations, route equivalence or authorization.
 
-Path transformations, hierarchy and base operations are separate future increments.
+Explicit slash transformation, form conversion, empty-segment insertion, hierarchy and base operations are separate future increments.
 
 See [ADR 0017](adr/0017-establish-uri-path-value-object.md) and [PathInspection.php](../examples/HttpUri/PathInspection.php).
