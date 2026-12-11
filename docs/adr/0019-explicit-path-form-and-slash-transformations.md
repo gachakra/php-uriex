@@ -91,3 +91,7 @@ The maintainer accepts the design and the measured remaining validation cost fol
 ## Consequences
 
 Standalone operations may produce path values incompatible with a particular URI role. The caller must use checked insertion, and no lexical transformation proves safe destinations, filesystem containment, authorization or reference equivalence. Hierarchy, base operations, empty segment insertion and direct component-object setter inputs remain separate decisions. No public HttpUri signatures, stored state, dependencies or serialization schema change. The detailed API contracts are accepted following architecture review, independent review and the performance follow-up. Implementation acceptance is distinct from publication.
+
+## Follow-up: collapse during component construction (2026-12-11)
+
+[ADR 0020](0020-collapse-path-slashes-before-component-validation.md) proposes eliminating the intermediate UriPath validation for actual repeated-slash conversions by applying the explicit collapse choice during UriPath::parse(). This is a narrowly scoped validation-order decision; the benchmark evidence above remains historical, and the enclosing URI and dot-removal validation contracts remain unchanged.

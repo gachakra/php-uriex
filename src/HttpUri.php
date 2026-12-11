@@ -887,7 +887,7 @@ final readonly class HttpUri implements Stringable {
         // literal slash means Collapse cannot change its path.
         if ($policies->repeatedPathSlashes === RepeatedPathSlashes::Collapse
             && str_contains($raw->path, '//')) {
-            $raw = $raw->withPath(UriPath::parse($raw->path)->collapseSlashes()->value());
+            $raw = $raw->withPath(UriPath::parse($raw->path, RepeatedPathSlashes::Collapse)->value());
         }
 
         return $raw;

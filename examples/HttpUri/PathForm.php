@@ -18,6 +18,9 @@ assert($path->value() === '../orders//');
 
 assert(UriPath::parse('//a///b/')->toRelative()->value() === 'a///b/');
 assert(UriPath::parse('//a///b/')->collapseSlashes()->value() === '/a/b/');
+$collapsed = UriPath::parse('//a///b/', RepeatedPathSlashes::Collapse);
+assert($collapsed->value() === '/a/b/');
+assert($collapsed->append('//c')->value() === '/a/b//c');
 assert(UriPath::parse('')->toAbsolute()->value() === '/');
 assert(UriPath::parse('/')->toRelative()->value() === '');
 

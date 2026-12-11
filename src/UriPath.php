@@ -18,14 +18,29 @@ final readonly class UriPath implements Stringable {
     ) {}
 
     /**
-     * Parse a raw path without normalizing or interpreting it as a URI reference.
+     * Parse raw path component text, preserving its spelling by default.
+     * Optionally collapse repeated literal slashes before validating the result.
+     * The slash choice is construction-only and is not retained on the value.
+     * Do not decode escapes, remove dots or interpret the path as a URI reference.
      *
      * Example:
      * UriPath::parse('//orders/%2f')->value(); // '//orders/%2f'
+     * UriPath::parse('//orders/%2f', RepeatedPathSlashes::Collapse)->value(); // '/orders/%2f'
      *
-     * @throws InvalidArgumentException If the raw path is invalid.
+     * @throws InvalidArgumentException If the raw path is invalid or slash collapse fails.
      */
-    public static function parse(#[\SensitiveParameter] string $path): self {
+    public static function parse(
+        #[\SensitiveParameter]
+        string              $path,
+        RepeatedPathSlashes $slashes = RepeatedPathSlashes::Preserve,
+    ): self {
+        if ($slashes === RepeatedPathSlashes::Collapse) {
+            // A nonempty literal slash run remains a slash. No malformed
+            // path character or percent triplet can be repaired by this operation.
+            $path = preg_replace('~/{2,}~', '/', $path)
+                ?? throw new InvalidArgumentException('Unable to collapse URI path slashes.');
+        }
+
         self::validate($path);
 
         return new self($path);
@@ -243,10 +258,9 @@ final readonly class UriPath implements Stringable {
      * UriPath::parse('//a///b/%2f//')->collapseSlashes()->value(); // '/a/b/%2f/'
      */
     public function collapseSlashes(): self {
-        $path = preg_replace('~/{2,}~', '/', $this->path)
-            ?? throw new InvalidArgumentException('Unable to collapse URI path slashes.');
-
-        return $path === $this->path ? $this : self::parse($path);
+        return str_contains($this->path, '//')
+            ? self::parse($this->path, RepeatedPathSlashes::Collapse)
+            : $this;
     }
 
     /**
