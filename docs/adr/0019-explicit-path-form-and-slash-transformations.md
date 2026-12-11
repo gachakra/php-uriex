@@ -1,6 +1,6 @@
 # ADR 0019: Explicit path form and slash transformations
 
-- Status: Proposed (implementation candidate for review)
+- Status: Accepted
 - Date: 2026-12-11
 - Related: [ADR 0004](0004-path-structure-and-relative-references.md), [ADR 0005](0005-separate-formatting-normalization-and-representation.md), [ADR 0007](0007-separate-uri-values-from-behavioral-policies.md), [ADR 0013](0013-explicit-http-uri-normalization-with-relative-path-preservation.md), [ADR 0017](0017-establish-uri-path-value-object.md), [ADR 0018](0018-explicit-path-joining-and-segment-encoding.md)
 
@@ -8,7 +8,7 @@
 
 HttpUri already performs conditional rooting, literal dot-segment removal and repeated-slash collapse during checked construction. UriPath now provides independent path inspection and joining. New explicit path transformations should reside on the path value, rather than adding path-specific convenience operations to HttpUri. The URI-level policy still determines when a conversion applies. A caller can deliberately transform a path before inserting it into a URI.
 
-## Proposed contract
+## Decision
 
 Add immutable toAbsolute(), toRelative(), withTrailingSlash(), withoutTrailingSlash(), collapseSlashes() and removeDotSegments(). The first two express leading-slash form directly; separate synonymous leading-slash methods are not needed now. All operations return valid standalone raw paths, leave the receiver unchanged, and are idempotent by raw value on their accepted domain. No operation decodes percent escapes. There is no maintained UriPath policy.
 
@@ -43,7 +43,41 @@ The [independent review](https://github.com/gachakra/php-uriex/pull/44#pullreque
 
 Avoid revalidating an unchanged UriPath result by returning the existing immutable instance in trailing removal, slash collapse and rooted dot removal. This is an implementation optimization, not a new public object-identity guarantee. At the HttpUri boundary, omit Collapse delegation when the already checked path contains no repeated literal slash. For rooted dot removal, absence of the literal '/.' prefix rules out all complete literal dot segments; this conservative guard can allow false positives, leaving the actual dot algorithm solely in UriPath. Apply that guard after percent normalization in normalize() and after full candidate validation in conditional rooting. Encoded dots may become literal dots only during normalization, not during the construction policy.
 
-Changed UriPath values still use parse(), and enclosing URI validation, rejection of invalid candidate roles, policy order and final checks remain unchanged. No unchecked factory or second transformation algorithm is introduced. Repeat the base/head differential verification and benchmark before evaluating the optimization's effectiveness.
+Changed UriPath values still use parse(), and enclosing URI validation, rejection of invalid candidate roles, policy order and final checks remain unchanged. No unchecked factory or second transformation algorithm is introduced. The [independent follow-up review](https://github.com/gachakra/php-uriex/pull/44#pullrequestreview-6297822038) confirmed that the P3 finding was addressed, with no new findings.
+
+### Repeat benchmark and acceptance (2026-12-11)
+
+The independent reviewer repeated all 15 workloads on PHP 8.5.13 with ext-uri in the same CLI container, with OPcache and JIT disabled for CLI. Each of nine rounds ran the three revisions, reversing their order on alternate rounds, with warm-up before 16,000 calls for each short case or 1,800 calls for each long case per revision. All workload result hashes matched. The following figures are independent run medians in microseconds per call, not end-to-end HTTP latency.
+
+- Base: `db97c38cae8a4730b25258a609b1404269cbbc27`
+- Initial implementation: `36ddef0f05fac1ad4baf69a99f2b93e9eecd0232`
+- Optimized implementation: `df06909539a03bb125391e6b38d7344b8b8f1430`
+
+| Operation | Path | Base | Previous HEAD | Current HEAD |
+| --- | --- | ---: | ---: | ---: |
+| Default parse, control | clean, 17 B | 1.64 | 1.67 | 1.64 |
+| Parse with Collapse | clean, 17 B | 1.77 | 2.49 | 1.67 |
+| Parse with Collapse | repeated slashes, 20 B | 3.51 | 4.22 | 4.18 |
+| Parse with Collapse | clean, 2,320 B | 8.95 | 17.82 | 8.07 |
+| Parse with Collapse | repeated slashes, 2,478 B | 21.03 | 32.22 | 31.48 |
+| Default normalize | clean, 17 B | 2.41 | 3.29 | 2.30 |
+| Default normalize | literal dots and encoded text, 20 B | 2.75 | 3.59 | 3.66 |
+| Default normalize | clean, 2,320 B | 11.23 | 21.44 | 8.85 |
+| Default normalize | literal dots and encoded text, 2,200 B | 42.99 | 57.91 | 59.69 |
+| Normalize with Collapse | clean, 17 B | 2.51 | 4.25 | 2.28 |
+| Normalize with Collapse | clean, 2,320 B | 11.98 | 32.14 | 9.18 |
+| withPath, conditional rooting and Collapse | `a//../b`, 7 B | 4.67 | 6.41 | 5.41 |
+| Resolve with Collapse | short fixture | 3.21 | 3.94 | 3.11 |
+| Compose with Collapse | short fixture | 2.53 | 3.30 | 2.36 |
+| Restore with Collapse | short fixture | 2.10 | 2.95 | 2.01 |
+
+The optimized implementation recovered the clean-path delegation overhead. In the 2,320-byte clean normalization with Collapse case, the median decreased from 32.14 to 9.18 microseconds (71.4% lower than the initial implementation and 23.4% lower than the measured base of 11.98 microseconds). The optimized revision was below base in all nine paired rounds for that case. Short measurements and long Collapse parsing exhibited more variation. Do not interpret these results as a general throughput guarantee.
+
+Actual path changes retain additional validation cost. Compared with the measured base, repeated-slash parsing of the 2,478-byte path still costs 31.48 versus 21.03 microseconds, and normalization of the 2,200-byte dot/encoded path costs 59.69 versus 42.99 microseconds. These are accepted trade-offs for the component validation boundary; further optimization requires evidence and must not weaken invariants or duplicate transformation algorithms.
+
+The reviewer also compared 49,512 HttpUri observations per runtime across base, initial and optimized revisions, on PHP 8.5.0, 8.5.13 and 8.6.0 with ext-uri, covering all 12 policy sets and exact values, serialization, restoration and exceptions. All observations matched. The standalone oracle passed 39,564 transformations, and 19 focused guard fixtures plus rejection checks passed. Redaction checks passed. PHPUnit passed on all three runtimes (786 tests; 8,476 assertions on PHP 8.5.0 and 8,479 on PHP 8.5.13 and 8.6.0). Eight guide snippets and the PathForm example passed. The [Tests workflow](https://github.com/gachakra/php-uriex/actions/runs/48773089443) and [Reviewer Infrastructure workflow](https://github.com/gachakra/php-uriex/actions/runs/48773088437) passed on the optimized implementation.
+
+The maintainer accepts the design and the measured remaining validation cost following the independent follow-up. This decision does not assert that every possible workload has equivalent performance or that the API is already released.
 
 ## Alternatives
 
@@ -56,4 +90,4 @@ Changed UriPath values still use parse(), and enclosing URI validation, rejectio
 
 ## Consequences
 
-Standalone operations may produce path values incompatible with a particular URI role. The caller must use checked insertion, and no lexical transformation proves safe destinations, filesystem containment, authorization or reference equivalence. Hierarchy, base operations, empty segment insertion and direct component-object setter inputs remain separate decisions. No public HttpUri signatures, stored state, dependencies or serialization schema change. Detailed API contracts are proposed pending maintainer and independent review.
+Standalone operations may produce path values incompatible with a particular URI role. The caller must use checked insertion, and no lexical transformation proves safe destinations, filesystem containment, authorization or reference equivalence. Hierarchy, base operations, empty segment insertion and direct component-object setter inputs remain separate decisions. No public HttpUri signatures, stored state, dependencies or serialization schema change. The detailed API contracts are accepted following architecture review, independent review and the performance follow-up. Implementation acceptance is distinct from publication.
