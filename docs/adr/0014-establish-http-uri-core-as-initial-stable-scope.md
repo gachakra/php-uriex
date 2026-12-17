@@ -1,6 +1,6 @@
 # ADR 0014: Establish the HTTP URI core as the initial stable scope
 
-- Status: Accepted (release scope; publication pending)
+- Status: Accepted (initial stable scope; see publication follow-up)
 - Date: 2026-12-10
 - Related: ADR 0006, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0012, ADR 0013
 
@@ -31,3 +31,7 @@ Documentation alignment, final revision verification and maintainer authorizatio
 ## Consequences
 
 The [development roadmap](../roadmap.md) moves component value objects and advanced comparison/difference to subsequent increments. Path and query are the first component-oriented design priorities. Host, userinfo, further schemes and additional policies remain candidates, not promises of signatures or versions. The existing design records preserve their historical rationale; later accepted contracts take precedence over superseded proposals.
+
+## Follow-up: publication (2026-12-18)
+
+The initial stable HTTP URI core was published as [v1.0.0](https://github.com/gachakra/php-uriex/releases/tag/v1.0.0). The original verification and publication section records the decision-time state. Future releases continue to distinguish design acceptance, implementation, verification and publication.

@@ -123,3 +123,7 @@ This is a proposed component-level contract, not an extension to the existing sc
 ## Follow-up: strict lexical hierarchy (2026-12-11)
 
 [ADR 0021](0021-strict-lexical-path-hierarchy.md) adopts the concrete parent/child and ancestor/descendant contract for UriPath, preserving raw segment boundaries with an explicit root exception. Base operations and reference relativization remain separate proposals.
+
+## Follow-up: defer base operations (2026-12-18)
+
+[ADR 0022](0022-defer-base-operations-in-favor-of-segment-oriented-path-operations.md) records the accepted deferral of base, prefix and leading replacement operations in favor of investigating segment-oriented operations. The earlier candidates remain historical proposals; no replacement or relativization contract is adopted. This relative priority within UriPath does not make further path operations a prerequisite for the UriQuery foundation or a joint component release.
