@@ -34,6 +34,7 @@ The scripts complete silently when their assertions pass.
 | [BehavioralPolicies](HttpUri/BehavioralPolicies.php) | Maintain deliberate URI conventions |
 | [Resolution](HttpUri/Resolution.php) | Resolve document references |
 | [Normalization](HttpUri/Normalization.php) | Explicit normalized comparison and operation order |
+| [QueryInspection](HttpUri/QueryInspection.php) | Ordered raw and decoded query fields and presence |
 | [QueryParameters](HttpUri/QueryParameters.php) | Build application-owned query parameters with PHP's standard encoder |
 
 These examples are repository resources, not distributed runtime classes. They do not imply URL authorization, safe network destinations or application-specific equivalence.

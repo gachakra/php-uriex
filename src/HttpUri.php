@@ -245,6 +245,20 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
+     * Return the current raw query as an independent immutable component value.
+     * Return null when the query is absent, not when it is present and empty.
+     *
+     * Example:
+     * HttpUri::parse('/orders?flag')->uriQuery()?->pairs(); // [['key' => 'flag', 'value' => null]]
+     * HttpUri::parse('/orders')->uriQuery(); // null
+     */
+    public function uriQuery(): ?UriQuery {
+        $query = $this->query();
+
+        return $query === null ? null : UriQuery::parse($query);
+    }
+
+    /**
      * Return the raw fragment without its delimiter, or null if absent.
      *
      * Example:
