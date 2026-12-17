@@ -17,7 +17,7 @@ Records describe architectural decisions and their rationale. Accepted decisions
 | [0011](0011-separate-mutable-construction-from-immutable-values.md) | Separate mutable URI construction from immutable completed values | Accepted |
 | [0012](0012-resolve-references-before-maintained-uri-policies.md) | Resolve references before maintained URI policies | Accepted |
 | [0013](0013-explicit-http-uri-normalization-with-relative-path-preservation.md) | Explicit HTTP URI normalization with relative-path preservation | Accepted |
-| [0014](0014-establish-http-uri-core-as-initial-stable-scope.md) | Establish the HTTP URI core as the initial stable scope | Accepted (publication pending) |
+| [0014](0014-establish-http-uri-core-as-initial-stable-scope.md) | Establish the HTTP URI core as the initial stable scope | Accepted (initial stable scope; released) |
 | [0015](0015-explicit-trailing-slash-comparison.md) | Explicit trailing slash comparison | Accepted |
 | [0016](0016-presence-based-component-overlay.md) | Presence-based component overlay | Accepted |
 | [0017](0017-establish-uri-path-value-object.md) | Establish the UriPath value object | Accepted |
@@ -25,7 +25,7 @@ Records describe architectural decisions and their rationale. Accepted decisions
 | [0019](0019-explicit-path-form-and-slash-transformations.md) | Explicit path form and slash transformations | Accepted |
 | [0020](0020-collapse-path-slashes-before-component-validation.md) | Collapse path slashes before component validation | Accepted |
 | [0021](0021-strict-lexical-path-hierarchy.md) | Strict lexical path hierarchy | Accepted |
-| [0022](0022-defer-base-operations-in-favor-of-segment-oriented-path-operations.md) | Defer base operations in favor of segment-oriented path operations | Accepted (deferral); Proposed (segment operations) |
+| [0022](0022-defer-base-operations-in-favor-of-segment-oriented-path-operations.md) | Defer base operations in favor of segment-oriented path operations | Accepted (deferral and relative UriPath design priority) |
 
 ADRs 0001 and 0002 retain their original decisions and proposals, with follow-up sections dated 2026-12-06 and 2026-12-09 recording the adopted component, selection, scoped equality and closed composition contracts. ADR 0003 retains its original proposal and records the accepted native-backed representation and runtime evidence in a follow-up dated 2026-12-09. ADRs 0004–0006 retain their earlier proposals and have dated follow-ups identifying superseded decisions. ADR 0007 records the policy direction and the accepted initial v1 contract in a follow-up dated 2026-12-09. ADR 0008 records the encoding direction. ADR 0009 records prospective path and query operations grounded in application use cases. The later records refine the design direction; unresolved alternatives and illustrative APIs are not implemented specifications.
 
