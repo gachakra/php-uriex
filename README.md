@@ -161,6 +161,93 @@ Absent optional components return null; explicit empty fields remain distinct. T
 
 Malformed references and structures outside the HTTP URI model are rejected with `InvalidArgumentException`.
 
+## UriPath and UriQuery
+
+Work with path and query components as independent immutable values. Each preserves its raw representation while offering operations specific to its structure.
+
+### UriPath
+
+Inspect literal path segments, decode segment data explicitly, and navigate lexical path relationships.
+
+```php
+use Notonza\PhpUriEx\UriPath;
+
+$path = UriPath::parse('/products/a%2Fb');
+
+$path->segments();         // ['products', 'a%2Fb']
+$path->decodedSegments();  // ['products', 'a/b']
+$path->parent()?->value();  // '/products'
+
+$path->isDescendantOf('/products'); // true
+$path->isDescendantOf('/product');  // false
+
+$path->appendSegment('review/1')->value();
+// '/products/a%2Fb/review%2F1'
+```
+
+A decoded slash within a segment is data, not a new segment boundary. Path joining, form and slash transformations, and dot-segment removal are explicit operations. Lexical hierarchy does not establish routing equivalence or filesystem containment.
+
+See [UriPath contracts](https://github.com/gachakra/php-uriex/blob/main/docs/uri-path.md).
+
+### UriQuery
+
+Inspect and select ordered query fields without converting them to an associative map. Duplicate names, raw spelling and valueless fields are preserved.
+
+```php
+use Notonza\PhpUriEx\QueryKeyMatching;
+use Notonza\PhpUriEx\UriQuery;
+
+$query = UriQuery::parse('tag=php&%74ag=uri&flag&empty=');
+
+$query->values('tag');        // ['php']
+$query->decodedValues('tag'); // ['php', 'uri']
+
+$query->values('flag');       // [null]
+$query->values('empty');      // ['']
+$query->values('missing');    // []
+
+UriQuery::parse('flag&empty=')->pairs();
+// [['key' => 'flag', 'value' => null], ['key' => 'empty', 'value' => '']]
+
+$query->only(['tag'], QueryKeyMatching::Decoded)->value();
+// 'tag=php&%74ag=uri'
+```
+
+Raw key matching is exact by default. Decoded matching in a selection operation retains the original raw fields. Percent decoding does not treat literal plus signs as spaces. Use `append()` for one raw field and `appendData()` for one field of unencoded byte data.
+
+See [UriQuery contracts](https://github.com/gachakra/php-uriex/blob/main/docs/uri-query.md).
+
+### Compose transformed components
+
+Build a product API reference from an existing URI: insert an identifier as one path segment, discard pagination, retain repeated filters, and add new query data.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\UriQuery;
+
+$uri = HttpUri::parse('https://example.com/products?tag=php&page=2&tag=uri&flag#top');
+
+$path = $uri->uriPath()
+    ->prepend('api')
+    ->appendSegment('a/b');
+
+$query = ($uri->uriQuery() ?? UriQuery::parse(''))
+    ->except(['page'])
+    ->append('format', 'json')
+    ->appendData('q', 'a&b c');
+
+$result = $uri
+    ->withPath($path->value())
+    ->withQuery($query->value());
+
+$result->value();
+// 'https://example.com/api/products/a%2Fb?tag=php&tag=uri&flag&format=json&q=a%26b%20c#top'
+```
+
+The original URI remains unchanged. Component operations preserve the raw information they do not intentionally change, and HttpUri validates the resulting reference under its maintained policies.
+
+`uriPath()` always returns a `UriPath`. `uriQuery()` returns `null` for an absent query; a present empty query returns an empty `UriQuery`. Removing every field is not the same as removing the query component. Use `withQuery(null)` to remove the component explicitly.
+
 ## Practical use cases
 
 ### Select and compare components
@@ -315,13 +402,13 @@ See [HttpUri contracts](https://github.com/gachakra/php-uriex/blob/main/docs/htt
 
 ## Roadmap
 
-The first stable release focuses on the HTTP URI core. Component-oriented extensions can then grow independently without making small uses more complex.
+The first stable release established the HTTP URI core. UriPath and UriQuery extend it with independent component values. Further component-oriented extensions can grow independently without making small uses more complex.
 
 | Area | Status |
 | --- | --- |
 | HTTP URI core, policies, selection, composition, replacement, construction, normalization and resolution | Implemented |
 | Inspection and executable application examples | Implemented |
-| Component value objects: path and query | Planned |
+| Component value objects: path and query | Implemented |
 | Host and userinfo value objects | Under consideration |
 | Advanced comparison and structured differences | Planned |
 
