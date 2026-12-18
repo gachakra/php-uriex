@@ -12,8 +12,8 @@ use Notonza\PhpUriEx\WhenRelativePathWithHost;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 
-$origin   = 'HTTPS://LIBRARY.EXAMPLE.COM:8443';
-$imported = HttpUri::parse('../Catalog//Books/?lang=ja#results');
+$origin   = 'HTTPS://LIBRARY.EXAMPLE.COM:8443'; // From the CAPS LOCK era
+$imported = HttpUri::parse('../Catalog//Books/?lang=ja#results'); // Old-school PATH
 
 $fields = [Component::Path, Component::Query, Component::Fragment];
 

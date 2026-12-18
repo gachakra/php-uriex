@@ -72,8 +72,9 @@ flowchart TB
 <br>
 
 <a id="playing-with-policies"></a>
+<a id="playing-with-legacy-uris"></a>
 
-**Playing with policies**
+**Playing with legacy URIs**
 
 Imagine a library importing route records from another system. Preserve their raw spelling when inspecting them, or publish them using the application's chosen URI conventions.
 
@@ -86,8 +87,8 @@ use Notonza\PhpUriEx\SchemeAndHostCase;
 use Notonza\PhpUriEx\UriSlash;
 use Notonza\PhpUriEx\WhenRelativePathWithHost;
 
-$origin   = 'HTTPS://LIBRARY.EXAMPLE.COM:8443';
-$imported = HttpUri::parse('../Catalog//Books/?lang=ja#results');
+$origin   = 'HTTPS://LIBRARY.EXAMPLE.COM:8443'; // From the CAPS LOCK era
+$imported = HttpUri::parse('../Catalog//Books/?lang=ja#results'); // Old-school PATH
 
 $fields = [Component::Path, Component::Query, Component::Fragment];
 
