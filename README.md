@@ -113,7 +113,11 @@ $published->as(Composition::Path_Query_Fragment)->value();
 $published->as(Composition::Origin_Path_Query)->value(without: UriSlash::Trailing);
 // 'https://library.example.com:8443/Catalog/Books?lang=ja'
 
-$preserved->equalsOnly($published, Component::Query, Component::Fragment); // true
+$preserved->equalsOnly(
+    $published,
+    Component::Query,
+    Component::Fragment,
+); // true
 ```
 
 Same input, different policies, different URI values.
@@ -144,7 +148,10 @@ $query = $catalog->uriQuery() ?? UriQuery::parse('');
 
 $query->decodedValues('tag'); // ['php', 'uri']
 
-$filters = $query->only(['tag', 'includeArchived'], QueryKeyMatching::Decoded);
+$filters = $query->only(
+    ['tag', 'includeArchived'],
+    QueryKeyMatching::Decoded,
+);
 
 $path = $catalog->uriPath()
     ->prepend('v2')
@@ -156,7 +163,10 @@ $exportQuery = $filters
     ->appendData('filename', 'books & journals.csv');
 
 $export = $catalog
-    ->replaceFrom(HttpUri::parse('https://api.example.com'), Component::ORIGIN)
+    ->replaceFrom(
+        HttpUri::parse('https://api.example.com'),
+        Component::ORIGIN,
+    )
     ->withPath($path->value())
     ->withQuery($exportQuery->value())
     ->as(Composition::Origin_Path_Query);
@@ -223,6 +233,7 @@ UriEx distinguishes inspection, composition, replacement, transformation, behavi
 - [Requirements and installation](#requirements-and-installation)
   - [Local development from a Git checkout](#local-development-from-a-git-checkout)
 - [Choosing an approach](#choosing-an-approach)
+- [HttpUri](#httpuri)
 - [Useful patterns](#useful-patterns)
   - [Select and compare components](#select-and-compare-components)
   - [Switch endpoints](#switch-endpoints)
@@ -233,7 +244,6 @@ UriEx distinguishes inspection, composition, replacement, transformation, behavi
   - [Insert resource identifiers as path data](#insert-resource-identifiers-as-path-data)
   - [Resolve references](#resolve-references)
   - [Normalize explicitly](#normalize-explicitly)
-- [HttpUri](#httpuri)
 - [UriPath and UriQuery](#uripath-and-uriquery)
   - [UriPath](#uripath)
   - [UriQuery](#uriquery)
@@ -286,6 +296,32 @@ See [Running examples in Docker](#running-examples-in-docker) for requirements a
 
 Extract path and query values from an existing `HttpUri`, or create them independently. Insert transformed component values explicitly when constructing another `HttpUri`.
 
+## HttpUri
+
+An immutable value object for HTTP and HTTPS URIs and relative URI references in an HTTP context. Parsing preserves current raw spelling by default; resolution and normalization are explicit operations.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+
+$uri = HttpUri::parse('HTTPS://example.com:00443/products/?');
+
+$uri->scheme();           // 'HTTPS'
+$uri->host();             // 'example.com'
+$uri->rawPort();          // '00443'
+$uri->port();             // 443
+$uri->effectivePort();    // 443
+$uri->path();             // '/products/'
+$uri->query();            // ''
+$uri->hasQuery();         // true
+$uri->hasTrailingSlash(); // true
+$uri->isHttps();          // true
+$uri->isAbsolute();       // true
+```
+
+Absent optional components return null; explicit empty fields remain distinct. The path is always a string. A port field can be absent, empty, or numeric, including an explicitly supplied zero. Relative paths, network-path references, query-only and fragment-only references, and the empty reference are supported.
+
+Malformed references and structures outside the HTTP URI model are rejected with `InvalidArgumentException`.
+
 <a id="practical-use-cases"></a>
 
 ## Useful patterns
@@ -302,9 +338,16 @@ use Notonza\PhpUriEx\HttpUriComponent;
 
 $uri = HttpUri::parse('HTTPS://example.com:00443/products/?');
 
-$uri->componentsOnly(HttpUriComponent::ORIGIN, HttpUriComponent::Path);
-// ['scheme' => 'HTTPS', 'host' => 'example.com',
-//  'port' => '00443', 'path' => '/products/']
+$uri->componentsOnly(
+    HttpUriComponent::ORIGIN,
+    HttpUriComponent::Path,
+);
+// [
+//     'scheme' => 'HTTPS',
+//     'host'   => 'example.com',
+//     'port'   => '00443',
+//     'path'   => '/products/',
+// ]
 
 $other = $uri->withQuery('page=3');
 
@@ -325,10 +368,13 @@ Change the destination's scheme, host and port together, keeping the path and qu
 use Notonza\PhpUriEx\HttpUri;
 use Notonza\PhpUriEx\HttpUriComponent;
 
-$preview = HttpUri::parse('http://preview.example.com:8080/reports?year=2026');
+$preview    = HttpUri::parse('http://preview.example.com:8080/reports?year=2026');
 $production = HttpUri::parse('https://reports.example.com');
 
-$preview->replaceFrom($production, HttpUriComponent::ORIGIN)->value();
+$preview->replaceFrom(
+    $production,
+    HttpUriComponent::ORIGIN,
+)->value();
 // 'https://reports.example.com/reports?year=2026'
 ```
 
@@ -506,32 +552,6 @@ Normalization follows the documented RFC 3986 and HTTP-specific rules. It preser
 
 See [normalization](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-normalization.md).
 
-## HttpUri
-
-An immutable value object for HTTP and HTTPS URIs and relative URI references in an HTTP context. Parsing preserves current raw spelling by default; resolution and normalization are explicit operations.
-
-```php
-use Notonza\PhpUriEx\HttpUri;
-
-$uri = HttpUri::parse('HTTPS://example.com:00443/products/?');
-
-$uri->scheme();           // 'HTTPS'
-$uri->host();             // 'example.com'
-$uri->rawPort();          // '00443'
-$uri->port();             // 443
-$uri->effectivePort();    // 443
-$uri->path();             // '/products/'
-$uri->query();            // ''
-$uri->hasQuery();         // true
-$uri->hasTrailingSlash(); // true
-$uri->isHttps();          // true
-$uri->isAbsolute();       // true
-```
-
-Absent optional components return null; explicit empty fields remain distinct. The path is always a string. A port field can be absent, empty, or numeric, including an explicitly supplied zero. Relative paths, network-path references, query-only and fragment-only references, and the empty reference are supported.
-
-Malformed references and structures outside the HTTP URI model are rejected with `InvalidArgumentException`.
-
 ## UriPath and UriQuery
 
 Work with path and query components as independent immutable values. Each preserves its raw representation while offering operations specific to its structure.
@@ -578,7 +598,10 @@ $query->values('empty');      // ['']
 $query->values('missing');    // []
 
 UriQuery::parse('flag&empty=')->pairs();
-// [['key' => 'flag', 'value' => null], ['key' => 'empty', 'value' => '']]
+// [
+//     ['key' => 'flag',  'value' => null],
+//     ['key' => 'empty', 'value' => ''],
+// ]
 
 $query->only(['tag'], QueryKeyMatching::Decoded)->value();
 // 'tag=php&%74ag=uri'
