@@ -40,8 +40,9 @@ Further positional and matching-based operations are not prerequisites for intro
 
 - Immutable exact raw query value, ordered named-array field inspection, explicit percent decoding, exact equality and versioned serialization: [ADR 0023](adr/0023-establish-uri-query-value-object.md).
 - Nullable HttpUri component accessor distinguishes an absent query from a present empty query without changing scalar APIs.
+- Exact raw and explicitly decoded key presence and ordered all-occurrence value lookup: [ADR 0024](adr/0024-explicit-query-key-lookup.md).
 
-See the [UriQuery guide](uri-query.md) for the foundation contracts. The view preserves duplicates, raw spelling, empty fields and valueless versus empty values without imposing an associative-map or HTML form interpretation. Lookup, selection, append and generation remain separate design decisions. Define key matching, occurrence handling and reconstruction boundaries before adding these operations.
+See the [UriQuery guide](uri-query.md) for the foundation contracts. The view preserves duplicates, raw spelling, empty fields and valueless versus empty values without imposing an associative-map or HTML form interpretation. Selection, append and generation remain separate design decisions. Define their matching, occurrence handling and reconstruction boundaries before adding those operations.
 
 ## Further component operations — proposed or deferred
 

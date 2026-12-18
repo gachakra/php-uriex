@@ -102,6 +102,50 @@ final readonly class UriQuery implements Stringable {
     }
 
     /**
+     * Return all raw values whose raw key exactly matches the supplied key.
+     * Preserve order, duplicate values and null for valueless fields.
+     * Return an empty list when no field matches.
+     *
+     * Example:
+     * UriQuery::parse('flag&flag=&flag=0')->values('flag'); // [null, '', '0']
+     *
+     * @return list<?string>
+     */
+    public function values(#[\SensitiveParameter] string $key): array {
+        return self::valuesForKey($this->pairs(), $key);
+    }
+
+    /**
+     * Return all percent-decoded values whose decoded key exactly matches
+     * the supplied key. The supplied key is already decoded data.
+     * Preserve order, duplicate values and null for valueless fields.
+     *
+     * Example:
+     * UriQuery::parse('a=1&%61=%2F')->decodedValues('a'); // ['1', '/']
+     *
+     * @return list<?string>
+     */
+    public function decodedValues(#[\SensitiveParameter] string $key): array {
+        return self::valuesForKey($this->decodedPairs(), $key);
+    }
+
+    /**
+     * @param list<array{key: string, value: ?string}> $pairs
+     * @return list<?string>
+     */
+    private static function valuesForKey(#[\SensitiveParameter] array $pairs, #[\SensitiveParameter] string $key): array {
+        $values = [];
+
+        foreach ($pairs as $pair) {
+            if ($pair['key'] === $key) {
+                $values[] = $pair['value'];
+            }
+        }
+
+        return $values;
+    }
+
+    /**
      * Return whether the raw query has no characters.
      *
      * Example:
@@ -109,6 +153,28 @@ final readonly class UriQuery implements Stringable {
      */
     public function isEmpty(): bool {
         return $this->query === '';
+    }
+
+    /**
+     * Return whether at least one raw key exactly matches the supplied key,
+     * even when every matching field is valueless or empty.
+     *
+     * Example:
+     * UriQuery::parse('flag')->hasKey('flag'); // true
+     */
+    public function hasKey(#[\SensitiveParameter] string $key): bool {
+        return $this->values($key) !== [];
+    }
+
+    /**
+     * Return whether at least one percent-decoded key exactly matches
+     * the supplied, already decoded key.
+     *
+     * Example:
+     * UriQuery::parse('ids%5B%5D=10')->hasDecodedKey('ids[]'); // true
+     */
+    public function hasDecodedKey(#[\SensitiveParameter] string $key): bool {
+        return $this->decodedValues($key) !== [];
     }
 
     /**

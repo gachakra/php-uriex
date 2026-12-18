@@ -58,6 +58,35 @@ UriQuery::parse('a=1&%61=2')->decodedPairs();
 
 Both views leave the original raw string unchanged. Rejoining the raw inspected fields with ampersands and their original equals-sign presence reconstructs the exact raw query. This does not define a factory accepting arbitrary lists: a singleton empty valueless field would join to the empty raw string, which has no pairs under the current rule. Reconstruction and matching contracts for future selection and generation remain open.
 
+## Key presence and value lookup
+
+Use values() for exact raw key lookup and decodedValues() for exact decoded key lookup. Both return zero-based lists of all matching values, in original occurrence order. Their corresponding predicates, hasKey() and hasDecodedKey(), test whether at least one field matches.
+
+~~~php
+use Notonza\PhpUriEx\UriQuery;
+
+$query = UriQuery::parse('tag=php&tag=uri&flag&empty=&a=1&%61=%2F');
+
+$query->values('tag');            // ['php', 'uri']
+$query->values('flag');           // [null]
+$query->values('empty');          // ['']
+$query->values('missing');        // []
+$query->hasKey('flag');           // true
+$query->hasKey('missing');        // false
+
+$query->values('a');              // ['1']
+$query->values('%61');            // ['%2F']
+$query->decodedValues('a');       // ['1', '/']
+$query->hasDecodedKey('a');       // true
+$query->hasDecodedKey('%61');     // false
+~~~
+
+A missing key returns an empty list, not null. Null inside a nonempty list is a matching valueless field; an empty string is a matching value. No occurrence is silently chosen, deduplicated or coerced to another type. A query without fields has no keys, while a real empty-name field can be found using the empty string as the key.
+
+The supplied key is already in the desired representation. Match exact bytes, without case folding, percent-escape normalization, coercion or form semantics. The decoded view decodes the stored fields once, not the lookup argument; it may match several distinct raw names, and literal plus stays plus. A lookup argument is comparison data, not a new raw component to validate or insert. Unmatched keys return [] or false, including keys that could not occur in a valid raw query. Lookups neither modify the query nor reconstruct it as another query. They do not determine how other consumers interpret duplicate keys.
+
+See [ADR 0024](adr/0024-explicit-query-key-lookup.md).
+
 ## Component versus completed URI
 
 ~~~php
