@@ -71,9 +71,11 @@ flowchart TB
 
 <br>
 
-**One reference, different policies**
+<a id="playing-with-policies"></a>
 
-A library imports route records from another system. Preserve their raw spelling when inspecting them, or publish them using the application's chosen URI conventions.
+**Playing with policies**
+
+Imagine a library importing route records from another system. Preserve their raw spelling when inspecting them, or publish them using the application's chosen URI conventions.
 
 ```php
 use Notonza\PhpUriEx\HttpUri;
@@ -114,13 +116,17 @@ $published->as(Composition::Origin_Path_Query)->value(without: UriSlash::Trailin
 $preserved->equalsOnly($published, Component::Query, Component::Fragment); // true
 ```
 
+Same input, different policies, different URI values.
+
 Choose policies at parse time and retain them for subsequent operations. The endpoint's policies govern the new reference, not the donor's policies. Mounting a rootless path on an endpoint is not resolving that reference against a base URI. The original imported reference stays unchanged.
 
 See [PublishingReferences](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/PublishingReferences.php).
 
 <br>
 
-**One search, different compositions**
+<a id="playing-with-paths-and-queries"></a>
+
+**Playing with paths and queries**
 
 Generate an export API reference from a catalog page. Reuse its multi-valued filters, preserve their original spelling, encode a report identifier as one path segment, and add export-specific data.
 
@@ -164,6 +170,8 @@ $export->as(Composition::Path_Query)->value();
 $catalog->as(Composition::Path_Query_Fragment)->value();
 // '/catalog/books/?tag=php&%74ag=uri&includeArchived&%70age=3#results'
 ```
+
+One search, multiple compositions.
 
 The catalog still carries its page and fragment. The export retains only the selected search fields, changes the endpoint and path, and has no fragment. Both are derived from one immutable reference.
 
