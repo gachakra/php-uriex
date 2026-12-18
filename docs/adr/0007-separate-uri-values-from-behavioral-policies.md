@@ -281,3 +281,7 @@ See [behavioral policies](../http-uri-policies.md) and [ADR 0005](0005-separate-
 ## Follow-up: initial stable scope and implementation status (2026-12-10)
 
 The initial policy aggregate, lookup, checked lifecycle, equality and serialization are implemented. RepeatedPathSlashes is included in the version 2 writer, while the version 1 and unversioned readers retain their fixed historical interpretation. The maintained policies survive replacement, builder construction, normalization and resolution under the respective adopted contracts. Exact composition and restoration remain validation-only. See the [current policy guide](../http-uri-policies.md) for the implemented behavior. The older pending implementation and probe language above records historical context, not an open release gate.
+
+## Follow-up: explicit path transformation capability (2026-12-11)
+
+[ADR 0019](0019-explicit-path-form-and-slash-transformations.md) proposes explicit UriPath form, slash and rooted literal dot-segment operations and delegation of the existing dot-removal and slash-collapse implementation from HttpUri. The path owns the transformation capability; HttpUri retains applicability, validation order, final URI roles and maintained policy semantics. No existing policy or serialization contract changes are proposed.

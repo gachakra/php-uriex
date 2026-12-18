@@ -1,8 +1,10 @@
 # Development roadmap
 
-UriEx builds on native URI support and develops component-oriented abstractions in focused increments. The initial stable release establishes an application-usable HTTP URI core; future extensions are not prerequisites for that release. See [ADR 0014](adr/0014-establish-http-uri-core-as-initial-stable-scope.md).
+UriEx builds on native URI support and develops component-oriented abstractions in focused increments. The initial stable release established an application-usable HTTP URI core under [ADR 0014](adr/0014-establish-http-uri-core-as-initial-stable-scope.md). Later increments extend its expressive power without requiring every component abstraction to be complete.
 
-## Implemented foundation
+Implementation, design acceptance and publication are distinct. Each release requires verification, release documentation and maintainer authorization. The following direction is not a commitment to particular signatures, version numbers or publication dates.
+
+## Released: HTTP URI core
 
 | Area | Contract |
 | --- | --- |
@@ -15,25 +17,45 @@ UriEx builds on native URI support and develops component-oriented abstractions 
 | Normalization and resolution | Distinct explicit operations with retained policies |
 | Consumer conveniences | Presence, path boundaries, classification and runnable examples |
 
-Implementation is distinct from publication. The first stable release requires release documentation, verification and maintainer authorization.
+## Released: comparison and overlay
 
-## Planned: component value objects
+- **Comparison:** explicit trailing-slash-insensitive comparison for route-oriented use cases under [ADR 0015](adr/0015-explicit-trailing-slash-comparison.md), independently of component selection and exact equality.
+- **Overlay:** applies selected present donor components while retaining other receiver information in the candidate tuple, subject to the receiver's construction and maintained policies. Exact replacement remains distinct. See [ADR 0016](adr/0016-presence-based-component-overlay.md).
 
-Start with path and query use cases. Preserve scalar accessors and current raw contracts; richer accessors and accepted input types require separate design decisions.
+## Component value objects: next release candidate
 
-- **UriPath:** segment-level inspection and changes, raw path versus segment data, slash boundaries, empty segments and structural path relationships. Do not equate segment ancestry with filesystem containment or RFC resolution.
-- **UriQuery:** explicitly chosen pair interpretation and encoding, ordered fields, duplicates, valueless versus empty values, key presence and lookup (including duplicate occurrences), selection and deliberate transformations. Separate generation from interpretation. Do not impose an associative-map or HTML form interpretation on every raw query.
-- **UriHost and UriUserInfo:** evaluate useful component-specific semantics separately. Host classification, public suffix data, internationalized names and credential conventions need explicit contracts and justification. No extra dependency or public API is committed by these candidates.
+The path and query foundations establish independent component values. Aim for independently useful foundational capabilities in both components within a joint release, rather than completing every operation on one component before introducing the other. The exact scope remains open. Preserve scalar accessors and current raw contracts; further accessors and accepted input types require separate design decisions.
 
-The sequence is a development direction, not a promise of signatures or release versions. Native PHP additions should be evaluated before duplicating their behavior.
+### UriPath — implemented on develop, not yet released
 
-## Implemented: presence-based component overlay
+- Immutable raw path foundation, segment inspection and HttpUri accessor: [ADR 0017](adr/0017-establish-uri-path-value-object.md).
+- Raw path joining and encoded segment insertion: [ADR 0018](adr/0018-explicit-path-joining-and-segment-encoding.md).
+- Explicit form, slash and rooted literal dot transformations: [ADR 0019](adr/0019-explicit-path-form-and-slash-transformations.md).
+- Construction-time slash collapse with one component validation: [ADR 0020](adr/0020-collapse-path-slashes-before-component-validation.md).
+- Strict lexical hierarchy: [ADR 0021](adr/0021-strict-lexical-path-hierarchy.md). Do not equate segment ancestry with filesystem containment or RFC resolution.
 
-Overlay applies selected present donor components while retaining other receiver information in the candidate tuple, subject to the receiver's construction and maintained policies. Exact replacement remains distinct. See [ADR 0016](adr/0016-presence-based-component-overlay.md).
+Further positional and matching-based operations are not prerequisites for introducing UriQuery.
 
-## Planned: advanced comparison and difference
+### UriQuery — implemented on develop, not yet released
 
-Explicit trailing-slash-insensitive comparison is implemented for route-oriented use cases under [ADR 0015](adr/0015-explicit-trailing-slash-comparison.md), independently of component selection and exact equality. Leading-slash tolerance is a separate, lower-priority question. Explore explicit normalized comparison and structural differences. Keep exact raw equality, scoped comparison, behavioral settings, normalized equivalence, HTTP origin and application-defined route comparison distinct. Define direction, presence and sensitive-data handling before introducing a difference value. A difference is not automatically a patch.
+- Immutable exact raw query value, ordered named-array field inspection, explicit percent decoding, exact equality and versioned serialization: [ADR 0023](adr/0023-establish-uri-query-value-object.md).
+- Nullable HttpUri component accessor distinguishes an absent query from a present empty query without changing scalar APIs.
+- Exact raw and explicitly decoded key presence and ordered all-occurrence value lookup: [ADR 0024](adr/0024-explicit-query-key-lookup.md).
+- Raw-preserving key selection (raw or decoded matching), raw field append and explicit byte-data append: [ADR 0025](adr/0025-query-field-selection-and-append.md).
+
+See the [UriQuery guide](uri-query.md) for the foundation contracts. The view preserves duplicates, raw spelling, empty fields and valueless versus empty values without imposing an associative-map or HTML form interpretation. Selection and single-field append reject the unrepresentable singleton empty valueless result. Batch generation, replacement and conflict-handling operations remain separate design decisions.
+
+## Further component operations — proposed or deferred
+
+- **UriPath:** investigate segment-oriented positional operations and reconstruction contracts. Base, prefix and leading replacement operations are deferred under [ADR 0022](adr/0022-defer-base-operations-in-favor-of-segment-oriented-path-operations.md). Reassess matching conveniences against concrete use cases; reference relativization remains distinct.
+- **UriQuery:** evaluate richer selection, replacement, merging and transformation, and generation conventions for arrays, booleans, nulls and encoding. Preserve raw data and define conflicts and order explicitly. Apply the representability boundary from ADR 0025 to future reconstruction contracts.
+- **UriHost and UriUserInfo:** evaluate useful component-specific semantics separately. Host classification, public suffix data, internationalized names and credential conventions need explicit contracts and justification.
+
+No extra dependency or public API is committed by these candidates.
+
+## Advanced comparison and structural difference — proposed
+
+Leading-slash tolerance is a separate, lower-priority question. Explore explicit normalized comparison and structural differences. Keep exact raw equality, scoped comparison, behavioral settings, normalized equivalence, HTTP origin and application-defined route comparison distinct. Define direction, presence and sensitive-data handling before introducing a difference value. A difference is not automatically a patch. Completion of every component operation is not a prerequisite for exploring component-level differences.
 
 ## Further possibilities
 

@@ -17,6 +17,10 @@ Start with the [project README](../README.md) and [executable examples](../examp
 | [Resolution](http-uri-resolution.md) | Base-dependent reference interpretation |
 | [Normalization](http-uri-normalization.md) | Explicit standards-based normalization |
 
+## Component value objects
+
+- [UriPath](uri-path.md): Raw path form, segment inspection and exact equality.
+
 ## Development and design
 
 - [Local development](development/setup.md)

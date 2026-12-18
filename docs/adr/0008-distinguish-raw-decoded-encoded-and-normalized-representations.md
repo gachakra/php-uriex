@@ -71,3 +71,11 @@ Before implementation, verify native raw/normalized getters, percent triplets, e
 - [RFC 3986, sections 2, 3 and 6.2.2](https://www.rfc-editor.org/rfc/rfc3986.html)
 - [RFC 4648, sections 3–5](https://www.rfc-editor.org/rfc/rfc4648.html)
 - [WHATWG URL Standard: application/x-www-form-urlencoded](https://url.spec.whatwg.org/#application/x-www-form-urlencoded)
+
+## Follow-up: UriPath foundation (2026-12-11)
+
+[ADR 0017](0017-establish-uri-path-value-object.md) adopts the standalone raw path value, path-form predicates, raw and decoded segment inspection and HttpUri::uriPath(). Path transformations, hierarchy, base operations and component-object input types remain separate proposals.
+
+## Follow-up: path joining and segment data (2026-12-11)
+
+[ADR 0018](0018-explicit-path-joining-and-segment-encoding.md) adopts the first UriPath transformation increment: raw path joining and explicit encoding of nonempty segment data. Slash and form transformations, hierarchy and base operations remain separate decisions.

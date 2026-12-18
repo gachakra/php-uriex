@@ -162,3 +162,15 @@ Verify the native PHP 8.5 APIs before choosing storage, component conversion or 
 ## Follow-up: initial stable scope and implementation status (2026-12-10)
 
 The conditional host/path policy is implemented under ADR 0007 and the checked replacement/builder contracts in ADRs 0010 and 0011. Both resolve() and resolveAgainst() are implemented under ADR 0012; they retain receiver policies and use native reference resolution before maintained conversions. Path boundaries can be inspected on the current raw path. Component-level append/prepend, segment relationships and relative-path operations remain proposals under ADRs 0006 and 0009, not implied by the initial stable scope.
+
+## Follow-up: UriPath foundation (2026-12-11)
+
+[ADR 0017](0017-establish-uri-path-value-object.md) adopts the standalone raw path value, path-form predicates, raw and decoded segment inspection and HttpUri::uriPath(). Path transformations, hierarchy, base operations and component-object input types remain separate proposals.
+
+## Follow-up: path joining and segment data (2026-12-11)
+
+[ADR 0018](0018-explicit-path-joining-and-segment-encoding.md) adopts the first UriPath transformation increment: raw path joining and explicit encoding of nonempty segment data. Slash and form transformations, hierarchy and base operations remain separate decisions.
+
+## Follow-up: explicit path transformation capability (2026-12-11)
+
+[ADR 0019](0019-explicit-path-form-and-slash-transformations.md) proposes explicit UriPath form, slash and rooted literal dot-segment operations and delegation of the existing dot-removal and slash-collapse implementation from HttpUri. The path owns the transformation capability; HttpUri retains applicability, validation order, final URI roles and maintained policy semantics. No existing policy or serialization contract changes are proposed.

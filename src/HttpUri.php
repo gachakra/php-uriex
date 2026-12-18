@@ -222,6 +222,17 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
+     * Return the current raw path as an independent immutable component value.
+     * No receiver policy or pre-policy history is transferred.
+     *
+     * Example:
+     * HttpUri::parse('/a//b/')->uriPath()->segments(); // ['a', '', 'b', '']
+     */
+    public function uriPath(): UriPath {
+        return UriPath::parse($this->path());
+    }
+
+    /**
      * Return the raw query without its delimiter, or null if absent.
      *
      * Example:
@@ -231,6 +242,20 @@ final readonly class HttpUri implements Stringable {
      */
     public function query(): ?string {
         return $this->uri->getRawQuery();
+    }
+
+    /**
+     * Return the current raw query as an independent immutable component value.
+     * Return null when the query is absent, not when it is present and empty.
+     *
+     * Example:
+     * HttpUri::parse('/orders?flag')->uriQuery()?->pairs(); // [['key' => 'flag', 'value' => null]]
+     * HttpUri::parse('/orders')->uriQuery(); // null
+     */
+    public function uriQuery(): ?UriQuery {
+        $query = $this->query();
+
+        return $query === null ? null : UriQuery::parse($query);
     }
 
     /**
@@ -669,8 +694,10 @@ final readonly class HttpUri implements Stringable {
             $host = self::lowerHost(self::normalizePercentEncoding($host));
         }
 
-        if (str_starts_with($path, '/')) {
-            $path = self::removeDotSegments($path);
+        // A complete literal dot segment in a rooted path must start with '/.'.
+        // Check after percent normalization, which can expose encoded dots.
+        if (str_starts_with($path, '/') && str_contains($path, '/.')) {
+            $path = UriPath::parse($path)->removeDotSegments()->value();
         } elseif ($path === '' && $scheme !== null) {
             // Ordinary HTTP URI normalization, not an OPTIONS request-target operation.
             $path = '/';
@@ -823,7 +850,9 @@ final readonly class HttpUri implements Stringable {
             $intended = match ($policies->whenRelativePathWithHost) {
                 WhenRelativePathWithHost::Throw                    => throw new InvalidArgumentException('A host requires an empty or rooted URI path.'),
                 WhenRelativePathWithHost::ToAbsolutePreservingDots => $candidate,
-                WhenRelativePathWithHost::ToAbsoluteRemovingDots   => $candidate->withPath(self::removeDotSegments($candidate->path)),
+                WhenRelativePathWithHost::ToAbsoluteRemovingDots   => str_contains($candidate->path, '/.')
+                    ? $candidate->withPath(UriPath::parse($candidate->path)->removeDotSegments()->value())
+                    : $candidate,
             };
         }
 
@@ -868,13 +897,11 @@ final readonly class HttpUri implements Stringable {
     ): RawComponents {
         $raw = self::applyCase($raw, $policies->schemeAndHostCase);
 
-        if ($policies->repeatedPathSlashes === RepeatedPathSlashes::Collapse) {
-            $path = preg_replace('~/{2,}~', '/', $raw->path)
-                ?? throw new InvalidArgumentException('Unable to apply URI path slash policy.');
-
-            if ($path !== $raw->path) {
-                $raw = $raw->withPath($path);
-            }
+        // The enclosing candidate has already been checked. No repeated
+        // literal slash means Collapse cannot change its path.
+        if ($policies->repeatedPathSlashes === RepeatedPathSlashes::Collapse
+            && str_contains($raw->path, '//')) {
+            $raw = $raw->withPath(UriPath::parse($raw->path, RepeatedPathSlashes::Collapse)->value());
         }
 
         return $raw;
@@ -903,30 +930,6 @@ final readonly class HttpUri implements Stringable {
                 $match[0][0] === '%' ? $match[0] : strtolower($match[0]),
             $host,
         ) ?? throw new InvalidArgumentException('Unable to apply URI host case policy.');
-    }
-
-    // RFC 3986 literal dot removal for a rooted path, preserving empty segments.
-    // The caller has already validated the complete raw candidate.
-    private static function removeDotSegments(#[\SensitiveParameter] string $path): string {
-        $segments = explode('/', substr($path, 1));
-        $last     = count($segments) - 1;
-        $output   = [];
-
-        foreach ($segments as $index => $segment) {
-            if ($segment === '.' || $segment === '..') {
-                if ($segment === '..') {
-                    array_pop($output);
-                }
-
-                if ($index === $last) {
-                    $output[] = '';
-                }
-            } else {
-                $output[] = $segment;
-            }
-        }
-
-        return '/' . implode('/', $output);
     }
 
     // Extract only from a reference already accepted by the native parser.
