@@ -146,6 +146,120 @@ final readonly class UriQuery implements Stringable {
     }
 
     /**
+     * Retain every field with a key matching any supplied selector.
+     * Compare keys in the requested view; retain the original raw fields.
+     * Preserve receiver order and all matching occurrences.
+     *
+     * Example:
+     * UriQuery::parse('tag=php&page=2&tag=uri')->only(['tag'])->value(); // 'tag=php&tag=uri'
+     *
+     * @param array<array-key, string> $keys Key selectors; array indexes are ignored.
+     * @throws InvalidArgumentException If a selector is not a string or the retained fields cannot be represented.
+     */
+    public function only(
+        #[\SensitiveParameter] array $keys,
+        QueryKeyMatching             $matching = QueryKeyMatching::Raw,
+    ): self {
+        return $this->select($keys, $matching, true);
+    }
+
+    /**
+     * Omit every field with a key matching any supplied selector.
+     * Compare keys in the requested view; retain the original raw fields.
+     * Preserve receiver order and all remaining occurrences.
+     *
+     * Example:
+     * UriQuery::parse('a=1&%61=2&b=3')->except(['a'], QueryKeyMatching::Decoded)->value(); // 'b=3'
+     *
+     * @param array<array-key, string> $keys Key selectors; array indexes are ignored.
+     * @throws InvalidArgumentException If a selector is not a string or the retained fields cannot be represented.
+     */
+    public function except(
+        #[\SensitiveParameter] array $keys,
+        QueryKeyMatching             $matching = QueryKeyMatching::Raw,
+    ): self {
+        return $this->select($keys, $matching, false);
+    }
+
+    /**
+     * @param array<array-key, string> $keys
+     */
+    private function select(#[\SensitiveParameter] array $keys, QueryKeyMatching $matching, bool $retainMatches): self {
+        foreach ($keys as $key) {
+            if (!is_string($key)) {
+                throw new InvalidArgumentException('Query key selectors must be strings.');
+            }
+        }
+
+        $fields = [];
+
+        foreach ($this->pairs() as $pair) {
+            $key = match ($matching) {
+                QueryKeyMatching::Raw     => $pair['key'],
+                QueryKeyMatching::Decoded => rawurldecode($pair['key']),
+            };
+
+            if (in_array($key, $keys, true) === $retainMatches) {
+                $fields[] = self::rawField($pair['key'], $pair['value']);
+            }
+        }
+
+        return $this->withFields($fields);
+    }
+
+    /**
+     * Append exactly one raw field without replacing earlier occurrences.
+     * The key cannot contain literal ampersand or equals separators.
+     * The value cannot contain a literal ampersand; null omits the equals sign.
+     *
+     * Example:
+     * UriQuery::parse('tag=php&')->append('tag', 'uri')->value(); // 'tag=php&&tag=uri'
+     *
+     * @throws InvalidArgumentException If the field is invalid or cannot be represented.
+     */
+    public function append(#[\SensitiveParameter] string $key, #[\SensitiveParameter] ?string $value = null): self {
+        if (str_contains($key, '&') || str_contains($key, '=') || ($value !== null && str_contains($value, '&'))) {
+            throw new InvalidArgumentException('Raw query field contains a structural separator.');
+        }
+
+        $fields   = $this->isEmpty() ? [] : explode('&', $this->query);
+        $fields[] = self::rawField($key, $value);
+
+        return $this->withFields($fields);
+    }
+
+    /**
+     * Append exactly one field of unencoded byte data.
+     * Percent-encode the key and any present value once using rawurlencode().
+     * Null omits the equals sign; an empty string retains it.
+     *
+     * Example:
+     * UriQuery::parse('tag=php')->appendData('q', 'a&b+c')->value(); // 'tag=php&q=a%26b%2Bc'
+     *
+     * @throws InvalidArgumentException If the resulting field cannot be represented.
+     */
+    public function appendData(#[\SensitiveParameter] string $key, #[\SensitiveParameter] ?string $value = null): self {
+        return $this->append(rawurlencode($key), $value === null ? null : rawurlencode($value));
+    }
+
+    private static function rawField(#[\SensitiveParameter] string $key, #[\SensitiveParameter] ?string $value): string {
+        return $key . ($value === null ? '' : '=' . $value);
+    }
+
+    /**
+     * @param list<string> $fields
+     */
+    private function withFields(#[\SensitiveParameter] array $fields): self {
+        if ($fields === ['']) {
+            throw new InvalidArgumentException('A single empty valueless query field has no raw representation.');
+        }
+
+        $raw = implode('&', $fields);
+
+        return $raw === $this->query ? $this : self::parse($raw);
+    }
+
+    /**
      * Return whether the raw query has no characters.
      *
      * Example:
