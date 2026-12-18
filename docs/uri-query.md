@@ -56,7 +56,7 @@ UriQuery::parse('a=1&%61=2')->decodedPairs();
 // [['key' => 'a', 'value' => '1'], ['key' => 'a', 'value' => '2']]
 ~~~
 
-Both views leave the original raw string unchanged. Rejoining the raw inspected fields with ampersands and their original equals-sign presence reconstructs the exact raw query. This does not define a factory accepting arbitrary lists: a singleton empty valueless field would join to the empty raw string, which has no pairs under the current rule. Reconstruction and matching contracts for future selection and generation remain open.
+Both views leave the original raw string unchanged. Rejoining the raw inspected fields with ampersands and their original equals-sign presence reconstructs the exact raw query. This does not define a factory accepting arbitrary lists: a singleton empty valueless field would join to the empty raw string, which has no pairs under the current rule. Selection and append reject this unrepresentable result; arbitrary pair-list generation remains a separate decision.
 
 ## Key presence and value lookup
 
@@ -86,6 +86,57 @@ A missing key returns an empty list, not null. Null inside a nonempty list is a 
 The supplied key is already in the desired representation. Match exact bytes, without case folding, percent-escape normalization, coercion or form semantics. The decoded view decodes the stored fields once, not the lookup argument; it may match several distinct raw names, and literal plus stays plus. A lookup argument is comparison data, not a new raw component to validate or insert. Unmatched keys return [] or false, including keys that could not occur in a valid raw query. Lookups neither modify the query nor reconstruct it as another query. They do not determine how other consumers interpret duplicate keys.
 
 See [ADR 0024](adr/0024-explicit-query-key-lookup.md).
+
+## Key selection and field append
+
+only() retains every field whose key matches any supplied selector; except() omits every such field. Both take an array of string selectors (array indexes are ignored), with optional QueryKeyMatching::Raw or QueryKeyMatching::Decoded. Raw matching is the default. A decoded match compares the stored key decoded once to the supplied already decoded selector, while the resulting fields always retain their exact raw spelling.
+
+~~~php
+use Notonza\PhpUriEx\QueryKeyMatching;
+use Notonza\PhpUriEx\UriQuery;
+
+$query = UriQuery::parse('a=1&%61=%2F&flag');
+
+$query->only(['a'])->value();                             // 'a=1'
+$query->only(['a'], QueryKeyMatching::Decoded)->value();  // 'a=1&%61=%2F'
+$query->except(['a'], QueryKeyMatching::Decoded)->value();// 'flag'
+~~~
+
+Retain receiver order, duplicates, empty fields and equals presence. Duplicate or reordered selectors never duplicate or reorder fields. only([]) returns the empty query; except([]) retains the query. Non-string selector values throw InvalidArgumentException. Matching does not validate the selector as raw syntax or reinterpret plus as space.
+
+append() takes one raw key and nullable raw value. Literal ampersand in either operand or literal equals in the key would introduce structure, so those inputs are rejected. Literal equals in a value is valid; all raw fields must satisfy the existing native-backed query validation. appendData() accepts unencoded byte strings, encoding the key and each present value once with rawurlencode(). The default null value appends a valueless field; an empty string appends an equals sign.
+
+~~~php
+use Notonza\PhpUriEx\UriQuery;
+
+$query = UriQuery::parse('tag=php&');
+
+$query->append('tag', 'uri')->value();      // 'tag=php&&tag=uri'
+$query->append('flag')->value();            // 'tag=php&&flag'
+$query->append('empty', '')->value();       // 'tag=php&&empty='
+$query->append('q', 'a%2Fb')->value();      // 'tag=php&&q=a%2Fb'
+$query->appendData('q', 'a/b')->value();    // 'tag=php&&q=a%2Fb'
+$query->appendData('q', 'a%2Fb')->value();  // 'tag=php&&q=a%252Fb'
+~~~
+
+Append never replaces an existing field or consumes an existing trailing empty field. An empty query has zero fields; one appended field therefore has no leading ampersand. Selecting zero fields returns the empty query. Selecting a single empty valueless field, for example only(['']) on 'a&', throws InvalidArgumentException because the empty raw string represents zero fields. Appending an empty valueless field to the empty query also throws; an empty valueless field alongside other fields is valid, as is an empty key with a present value. Neither transformation silently loses or creates a field to repair an unrepresentable result.
+
+~~~php
+use Notonza\PhpUriEx\HttpUri;
+
+$uri   = HttpUri::parse('/products?tag=php&page=2&tag=uri#top');
+$query = $uri->uriQuery();
+assert($query !== null);
+
+$updated = $query->except(['page'])->append('format', 'json');
+$uri->withQuery($updated->value())->value();
+// '/products?tag=php&tag=uri&format=json#top'
+
+$uri->withQuery($query->only([])->value())->value();
+// '/products?#top'
+~~~
+
+The source object is unchanged, and removing every field is not the same as removing the URI query component. See [ADR 0025](adr/0025-query-field-selection-and-append.md) and [QueryTransformation.php](../examples/HttpUri/QueryTransformation.php).
 
 ## Component versus completed URI
 

@@ -6,6 +6,7 @@ namespace Tests;
 
 use InvalidArgumentException;
 use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\QueryKeyMatching;
 use Notonza\PhpUriEx\UriQuery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -98,6 +99,144 @@ final class UriQueryTest extends TestCase {
         yield 'decode only once' => ['%2561=%252f', '%61', [], ['%2f']];
         yield 'literal percent lookup' => ['%25=x', '%', [], ['x']];
         yield 'unmatched arbitrary raw key' => ['a=1', '#invalid', [], []];
+    }
+
+    #[DataProvider('selections')]
+    public function testSelection(string $raw, array $keys, QueryKeyMatching $matching, string $only, string $except): void {
+        $query = UriQuery::parse($raw);
+
+        self::assertSame($only, $query->only($keys, $matching)->value());
+        self::assertSame($except, $query->except($keys, $matching)->value());
+        self::assertSame($raw, $query->value());
+    }
+
+    public static function selections(): iterable {
+        $raw     = QueryKeyMatching::Raw;
+        $decoded = QueryKeyMatching::Decoded;
+
+        yield 'order and duplicates' => ['tag=php&page=2&tag=uri&flag&empty=', ['flag', 'tag', 'tag'], $raw, 'tag=php&tag=uri&flag', 'page=2&empty='];
+        yield 'raw key equality' => ['a=1&%61=%2F&a&b=', ['a'], $raw, 'a=1&a', '%61=%2F&b='];
+        yield 'decoded key equality' => ['a=1&%61=%2F&a&b=', ['a'], $decoded, 'a=1&%61=%2F&a', 'b='];
+        yield 'raw escape spelling' => ['%2f=x&%2F=y', ['%2f'], $raw, '%2f=x', '%2F=y'];
+        yield 'decoded escape spelling' => ['%2f=x&%2F=y', ['/'], $decoded, '%2f=x&%2F=y', ''];
+        yield 'decoded argument not decoded again' => ['a=1&%61=2&%2561=3', ['%61'], $decoded, '%2561=3', 'a=1&%61=2'];
+        yield 'literal plus' => ['a+b=1&a%2Bb=2&a%20b=3', ['a+b'], $decoded, 'a+b=1&a%2Bb=2', 'a%20b=3'];
+        yield 'decoded delimiters' => ['a%26b=1&c=2', ['a&b'], $decoded, 'a%26b=1', 'c=2'];
+        yield 'decoded arbitrary bytes' => ['%00%FF=%00%FF&x=1', ["\0\xFF"], $decoded, '%00%FF=%00%FF', 'x=1'];
+        yield 'strict case and numeric keys' => ['a=1&A=2&0=x&01=y&0e0=z', ['a', '0'], $raw, 'a=1&0=x', 'A=2&01=y&0e0=z'];
+        yield 'selector indexes ignored' => ['a=1&b=2&c=3', [7 => 'b', 'other' => 'a'], $raw, 'a=1&b=2', 'c=3'];
+        yield 'empty selectors' => ['a=1&&b=2&', [], $raw, '', 'a=1&&b=2&'];
+        yield 'unmatched selectors' => ['a=1', ['missing', '#invalid'], $raw, '', 'a=1'];
+        yield 'empty query' => ['', [''], $raw, '', ''];
+        yield 'empty name' => ['a&&=x&b=2&', [''], $raw, '&=x&', 'a&b=2'];
+        yield 'two empty fields' => ['&', [''], $raw, '&', ''];
+        yield 'empty name with explicit equals' => ['a&=', [''], $raw, '=', 'a'];
+        yield 'first equals and spelling' => ['q=a=b=%2f&flag&other=x', ['q', 'flag'], $raw, 'q=a=b=%2f&flag', 'other=x'];
+    }
+
+    #[DataProvider('invalidSelections')]
+    public function testInvalidSelection(string $raw, array $keys, QueryKeyMatching $matching, bool $only): void {
+        $query = UriQuery::parse($raw);
+
+        $this->expectException(InvalidArgumentException::class);
+
+        if ($only) {
+            $query->only($keys, $matching);
+        } else {
+            $query->except($keys, $matching);
+        }
+    }
+
+    public static function invalidSelections(): iterable {
+        yield 'only singleton empty field' => ['a&', [''], QueryKeyMatching::Raw, true];
+        yield 'except singleton empty field' => ['&a', ['a'], QueryKeyMatching::Raw, false];
+        yield 'decoded except singleton empty field' => ['&%61', ['a'], QueryKeyMatching::Decoded, false];
+
+        foreach ([[0], [false], [null], [['a']]] as $keys) {
+            yield ['a&0=1', $keys, QueryKeyMatching::Raw, true];
+            yield ['', $keys, QueryKeyMatching::Decoded, false];
+        }
+    }
+
+    #[DataProvider('appends')]
+    public function testAppend(string $raw, string $key, ?string $value, bool $data, string $expected): void {
+        $query  = UriQuery::parse($raw);
+        $result = $data ? $query->appendData($key, $value) : $query->append($key, $value);
+
+        self::assertSame($expected, $result->value());
+        self::assertSame([
+            ...$query->pairs(),
+            [
+                'key'   => $data ? rawurlencode($key) : $key,
+                'value' => $data && $value !== null ? rawurlencode($value) : $value,
+            ],
+        ], $result->pairs());
+        self::assertSame($raw, $query->value());
+    }
+
+    public static function appends(): iterable {
+        yield 'empty receiver' => ['', 'tag', 'php', false, 'tag=php'];
+        yield 'duplicate name' => ['tag=php', 'tag', 'uri', false, 'tag=php&tag=uri'];
+        yield 'valueless' => ['a=1', 'flag', null, false, 'a=1&flag'];
+        yield 'empty value' => ['flag', 'flag', '', false, 'flag&flag='];
+        yield 'trailing empty field' => ['a&', 'b', '2', false, 'a&&b=2'];
+        yield 'append to two empty fields' => ['&', 'b', null, false, '&&b'];
+        yield 'append empty valueless field' => ['a', '', null, false, 'a&'];
+        yield 'append another empty valueless field' => ['a&', '', null, false, 'a&&'];
+        yield 'empty key with empty value' => ['', '', '', false, '='];
+        yield 'empty key with value' => ['', '', 'x', false, '=x'];
+        yield 'raw spelling and equals' => ['q=%2f', '%61', 'x=y=%2F+', false, 'q=%2f&%61=x=y=%2F+'];
+        yield 'raw encoded separators' => ['', 'a%26b%3D', 'x%26y', false, 'a%26b%3D=x%26y'];
+        yield 'literal question mark' => ['', '?a', 'b?c/d', false, '?a=b?c/d'];
+        yield 'data encoding' => ['q=%2f', 'a&b=', 'x+y #?', true, 'q=%2f&a%26b%3D=x%2By%20%23%3F'];
+        yield 'encoded looking data' => ['', '%61', '%2F', true, '%2561=%252F'];
+        yield 'binary data' => ['', "\0\xFF", "\xFF\0", true, '%00%FF=%FF%00'];
+        yield 'data empty valueless field' => ['a', '', null, true, 'a&'];
+        yield 'data empty key and value' => ['', '', '', true, '='];
+        yield 'data valueless key' => ['', 'a b', null, true, 'a%20b'];
+        yield 'data empty value' => ['', 'a+b', '', true, 'a%2Bb='];
+    }
+
+    #[DataProvider('invalidAppends')]
+    public function testInvalidAppend(string $raw, string $key, ?string $value, bool $data): void {
+        $query = UriQuery::parse($raw);
+
+        $this->expectException(InvalidArgumentException::class);
+
+        if ($data) {
+            $query->appendData($key, $value);
+        } else {
+            $query->append($key, $value);
+        }
+    }
+
+    public static function invalidAppends(): iterable {
+        yield 'singleton raw empty field' => ['', '', null, false];
+        yield 'singleton data empty field' => ['', '', null, true];
+        yield 'raw key ampersand' => ['a=1', 'x&y', 'z', false];
+        yield 'raw key equals' => ['', 'x=y', null, false];
+        yield 'raw value ampersand' => ['', 'x', 'a&b', false];
+        yield 'raw key fragment' => ['', 'x#y', null, false];
+        yield 'raw value fragment' => ['a', 'x', 'y#z', false];
+        yield 'raw malformed key escape' => ['a', 'x%2', 'y', false];
+        yield 'raw malformed value escape' => ['', 'x', '%zz', false];
+        yield 'raw key whitespace' => ['', 'x y', '', false];
+        yield 'raw value NUL' => ['', 'x', "\0", false];
+        yield 'raw brackets' => ['', 'ids[]', '1', false];
+        yield 'raw non-UTF-8 byte' => ['', "\xFF", null, false];
+    }
+
+    public function testQueryTransformationIntegration(): void {
+        $uri   = HttpUri::parse('/orders?tag=php&page=2&tag=uri#top');
+        $query = $uri->uriQuery();
+
+        self::assertInstanceOf(UriQuery::class, $query);
+        $updated = $query->except(['page'])->appendData('q', 'a&b c');
+
+        self::assertSame('/orders?tag=php&tag=uri&q=a%26b%20c#top', $uri->withQuery($updated->value())->value());
+        self::assertSame('/orders?#top', $uri->withQuery($query->only([])->value())->value());
+        self::assertSame('/orders?tag=php&page=2&tag=uri#top', $uri->value());
+        self::assertTrue($updated->equals(unserialize(serialize($updated))));
     }
 
     #[DataProvider('invalidQueries')]
