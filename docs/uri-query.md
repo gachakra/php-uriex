@@ -41,6 +41,8 @@ Invalid raw input such as a literal fragment delimiter, a space, an incomplete p
 decodedPairs() percent-decodes each key and each present value independently using rawurldecode(). Literal plus remains plus, decoded delimiters remain field data, and decoding occurs exactly once. Results may contain arbitrary bytes, including NUL or non-UTF-8 data. This is not HTML form decoding, PHP array notation or scalar type inference.
 
 ~~~php
+use Notonza\PhpUriEx\UriQuery;
+
 $query = UriQuery::parse('ids%5B%5D=10&q=a%2Fb+c&flag');
 
 $query->decodedPairs();
@@ -60,6 +62,7 @@ Both views leave the original raw string unchanged. Rejoining the raw inspected 
 
 ~~~php
 use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\UriQuery;
 
 HttpUri::parse('/orders')->uriQuery();              // null
 HttpUri::parse('/orders?')->uriQuery()?->value();   // ''
