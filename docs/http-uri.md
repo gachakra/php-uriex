@@ -12,6 +12,8 @@ The factory rejects malformed references, non-HTTP(S) schemes and empty hosts in
 
 For structural path inspection, [uriPath()](uri-path.md) returns an independent UriPath of the current raw path. The scalar path() contract is unchanged.
 
+For ordered query inspection, [uriQuery()](uri-query.md) returns an independent UriQuery of the current raw query, or null if the query is absent. A present empty query returns an empty UriQuery. The scalar query() contract is unchanged.
+
 ## Equality and serialization
 
 See [component selection and scoped comparison](http-uri-components.md) and [behavioral policies](http-uri-policies.md) for exact equality and serialization contracts. See [comparison conditions](http-uri-comparison.md) for explicit trailing-slash-insensitive comparison. The current writer uses schema version 2. Version 1 retains its serialized policies and supplies the historical `RepeatedPathSlashes::Preserve` setting. Legacy raw-only payloads use fixed historical defaults. Restoration validates rather than repairs a completed value. The package version is independent of the serialization schema. Native acceptance can differ between PHP patch versions.

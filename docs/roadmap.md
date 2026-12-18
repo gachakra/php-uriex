@@ -24,7 +24,7 @@ Implementation, design acceptance and publication are distinct. Each release req
 
 ## Component value objects: next release candidate
 
-Start with path and query use cases. Aim for independently useful foundational capabilities in both components within a joint release, rather than completing every operation on one component before introducing the other. The exact scope remains open. Preserve scalar accessors and current raw contracts; richer accessors and accepted input types require separate design decisions.
+The path and query foundations establish independent component values. Aim for independently useful foundational capabilities in both components within a joint release, rather than completing every operation on one component before introducing the other. The exact scope remains open. Preserve scalar accessors and current raw contracts; further accessors and accepted input types require separate design decisions.
 
 ### UriPath — implemented on develop, not yet released
 
@@ -36,16 +36,17 @@ Start with path and query use cases. Aim for independently useful foundational c
 
 Further positional and matching-based operations are not prerequisites for introducing UriQuery.
 
-### UriQuery — proposed foundation
+### UriQuery — implemented on develop, not yet released
 
-Establish the raw value and its invariants before selecting operation names. Distinguish URI-level absence from a present empty query. Under an explicitly chosen pair interpretation, preserve ordered fields, duplicates, raw spelling, and valueless versus empty values. Define key matching, encoding and decoding before lookup or transformation; do not impose an associative-map or HTML form interpretation on every raw query.
+- Immutable exact raw query value, ordered named-array field inspection, explicit percent decoding, exact equality and versioned serialization: [ADR 0023](adr/0023-establish-uri-query-value-object.md).
+- Nullable HttpUri component accessor distinguishes an absent query from a present empty query without changing scalar APIs.
 
-Initial candidates include inspection, presence and lookup, basic selection and append, exact equality, validated serialization and HttpUri integration. These capabilities and signatures are not yet adopted. Prefer a small coherent consumer use case over symmetrical feature counts. Separate interpretation from generation and evaluate supported native PHP facilities before duplicating their behavior.
+See the [UriQuery guide](uri-query.md) for the foundation contracts. The view preserves duplicates, raw spelling, empty fields and valueless versus empty values without imposing an associative-map or HTML form interpretation. Lookup, selection, append and generation remain separate design decisions. Define key matching, occurrence handling and reconstruction boundaries before adding these operations.
 
 ## Further component operations — proposed or deferred
 
 - **UriPath:** investigate segment-oriented positional operations and reconstruction contracts. Base, prefix and leading replacement operations are deferred under [ADR 0022](adr/0022-defer-base-operations-in-favor-of-segment-oriented-path-operations.md). Reassess matching conveniences against concrete use cases; reference relativization remains distinct.
-- **UriQuery:** evaluate richer selection, replacement, merging and transformation, and generation conventions for arrays, booleans, nulls and encoding. Preserve raw data and define conflicts and order explicitly.
+- **UriQuery:** evaluate richer selection, replacement, merging and transformation, and generation conventions for arrays, booleans, nulls and encoding. Preserve raw data and define conflicts and order explicitly. Decide how to handle a selected or generated singleton empty valueless field, which has no distinct raw representation under the current empty-query rule.
 - **UriHost and UriUserInfo:** evaluate useful component-specific semantics separately. Host classification, public suffix data, internationalized names and credential conventions need explicit contracts and justification.
 
 No extra dependency or public API is committed by these candidates.
