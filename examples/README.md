@@ -21,6 +21,8 @@ The scripts complete silently when their assertions pass.
 
 | Example | Application use |
 | --- | --- |
+| [PublishingReferences](HttpUri/PublishingReferences.php) | Apply publication policies and derive URI compositions from imported route data |
+| [CatalogExport](HttpUri/CatalogExport.php) | Reuse search filters for an export API and change pagination without rewriting other fields |
 | [Inspection](HttpUri/Inspection.php) | Presence, scheme classification, raw values |
 | [PathInspection](HttpUri/PathInspection.php) | Raw and decoded path segments and path form |
 | [PathTransformation](HttpUri/PathTransformation.php) | Join path fragments and encode application segment data |

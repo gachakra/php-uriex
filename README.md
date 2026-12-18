@@ -71,6 +71,106 @@ flowchart TB
 
 <br>
 
+**One reference, different policies**
+
+A library imports route records from another system. Preserve their raw spelling when inspecting them, or publish them using the application's chosen URI conventions.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\HttpUriComponent as Component;
+use Notonza\PhpUriEx\HttpUriComposition as Composition;
+use Notonza\PhpUriEx\RepeatedPathSlashes;
+use Notonza\PhpUriEx\SchemeAndHostCase;
+use Notonza\PhpUriEx\UriSlash;
+use Notonza\PhpUriEx\WhenRelativePathWithHost;
+
+$endpoint = HttpUri::parse('HTTPS://LIBRARY.EXAMPLE.COM:8443');
+$imported = HttpUri::parse('../Catalog//Books/?lang=ja#results');
+
+$fields = [Component::Path, Component::Query, Component::Fragment];
+
+$preserved = $endpoint->replaceFrom($imported, ...$fields);
+
+$published = $endpoint->withPolicies(
+    WhenRelativePathWithHost::ToAbsoluteRemovingDots,
+    SchemeAndHostCase::LowerCase,
+    RepeatedPathSlashes::Collapse,
+)->replaceFrom($imported, ...$fields);
+
+$preserved->value();
+// 'HTTPS://LIBRARY.EXAMPLE.COM:8443/../Catalog//Books/?lang=ja#results'
+
+$published->value();
+// 'https://library.example.com:8443/Catalog/Books/?lang=ja#results'
+
+$published->as(Composition::Path_Query_Fragment)->value();
+// '/Catalog/Books/?lang=ja#results'
+
+$published->as(Composition::Origin_Path_Query)->value(without: UriSlash::Trailing);
+// 'https://library.example.com:8443/Catalog/Books?lang=ja'
+
+$preserved->equalsOnly($published, Component::Query, Component::Fragment); // true
+```
+
+The endpoint's policies govern the new reference, not the donor's policies. Mounting a rootless path on an endpoint is not resolving that reference against a base URI. The original imported reference stays unchanged.
+
+See [PublishingReferences](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/PublishingReferences.php).
+
+<br>
+
+**One search, different compositions**
+
+Generate an export API reference from a catalog page. Reuse its multi-valued filters, preserve their original spelling, encode a report identifier as one path segment, and add export-specific data.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\HttpUriComponent as Component;
+use Notonza\PhpUriEx\HttpUriComposition as Composition;
+use Notonza\PhpUriEx\QueryKeyMatching;
+use Notonza\PhpUriEx\UriQuery;
+
+$catalog = HttpUri::parse(
+    'https://library.example.com/catalog/books/?tag=php&%74ag=uri&includeArchived&%70age=3#results',
+);
+$query = $catalog->uriQuery() ?? UriQuery::parse('');
+
+$query->decodedValues('tag'); // ['php', 'uri']
+
+$filters = $query->only(['tag', 'includeArchived'], QueryKeyMatching::Decoded);
+
+$path = $catalog->uriPath()
+    ->prepend('v2')
+    ->append('exports')
+    ->appendSegment('2026/12');
+
+$exportQuery = $filters
+    ->append('format', 'csv')
+    ->appendData('filename', 'books & journals.csv');
+
+$export = $catalog
+    ->replaceFrom(HttpUri::parse('https://api.example.com'), Component::ORIGIN)
+    ->withPath($path->value())
+    ->withQuery($exportQuery->value())
+    ->as(Composition::Origin_Path_Query);
+
+$export->value();
+// 'https://api.example.com/v2/catalog/books/exports/2026%2F12?tag=php&%74ag=uri&includeArchived&format=csv&filename=books%20%26%20journals.csv'
+
+$export->as(Composition::Path_Query)->value();
+// '/v2/catalog/books/exports/2026%2F12?tag=php&%74ag=uri&includeArchived&format=csv&filename=books%20%26%20journals.csv'
+
+$catalog->as(Composition::Path_Query_Fragment)->value();
+// '/catalog/books/?tag=php&%74ag=uri&includeArchived&%70age=3#results'
+```
+
+The catalog still carries its page and fragment. The export retains only the selected search fields, changes the endpoint and path, and has no fragment. Both are derived from one immutable reference.
+
+See [CatalogExport](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/CatalogExport.php).
+
+<br>
+
+**Extract meaningful URI compositions**
+
 ```php
 use Notonza\PhpUriEx\HttpUri;
 use Notonza\PhpUriEx\HttpUriComposition;
@@ -107,6 +207,36 @@ Treat a URI as a structured reference, not merely a string to manipulate. Preser
 
 UriEx distinguishes inspection, composition, replacement, transformation, behavioral policies, representation, normalization, resolution and comparison. A valid URI composition is not the same thing as a string representation for display, and neither guarantees that two references identify the same resource.
 
+## Table of contents
+
+- [Beyond parsing](#beyond-parsing)
+- [Requirements and installation](#requirements-and-installation)
+  - [Local development from a Git checkout](#local-development-from-a-git-checkout)
+- [Choosing an approach](#choosing-an-approach)
+- [Useful patterns](#useful-patterns)
+  - [Select and compare components](#select-and-compare-components)
+  - [Switch endpoints](#switch-endpoints)
+  - [Apply partial URI updates](#apply-partial-uri-updates)
+  - [Keep search filters across pagination](#keep-search-filters-across-pagination)
+  - [Navigation state and breadcrumbs](#navigation-state-and-breadcrumbs)
+  - [Build URIs](#build-uris)
+  - [Insert resource identifiers as path data](#insert-resource-identifiers-as-path-data)
+  - [Resolve references](#resolve-references)
+  - [Normalize explicitly](#normalize-explicitly)
+- [HttpUri](#httpuri)
+- [UriPath and UriQuery](#uripath-and-uriquery)
+  - [UriPath](#uripath)
+  - [UriQuery](#uriquery)
+  - [Compose transformed components](#compose-transformed-components)
+- [Behavioral policies](#behavioral-policies)
+- [Scope and security](#scope-and-security)
+- [Roadmap](#roadmap)
+- [Documentation and examples](#documentation-and-examples)
+- [Running the HttpUri examples](#running-the-httpuri-examples)
+  - [Running examples in Docker](#running-examples-in-docker)
+- [About Notonza](#about-notonza)
+- [License](#license)
+
 ## Requirements and installation
 
 The Composer package is `notonza/php-uriex`. Its PSR-4 root namespace is `Notonza\PhpUriEx`.
@@ -134,6 +264,237 @@ docker compose exec php bash
 ```
 
 See [Running examples in Docker](#running-examples-in-docker) for requirements and further instructions. See [local development](https://github.com/gachakra/php-uriex/blob/main/docs/development/setup.md) for detailed setup, dependency synchronization and troubleshooting.
+
+## Choosing an approach
+
+| When you need to… | Use |
+| --- | --- |
+| Inspect, compare, compose or replace parts of an HTTP(S) URI or URI reference | `HttpUri` |
+| Work directly with path segments, joining, form or lexical hierarchy | `UriPath` |
+| Work with ordered query fields, duplicate keys or raw and decoded query data | `UriQuery` |
+| Assemble components incrementally before validating the completed URI | `HttpUri::builder()` |
+
+Extract path and query values from an existing `HttpUri`, or create them independently. Insert transformed component values explicitly when constructing another `HttpUri`.
+
+<a id="practical-use-cases"></a>
+
+## Useful patterns
+
+Choose an operation by what the application needs from its URI: a selected view, a changed reference, new component data or an explicit comparison.
+
+### Select and compare components
+
+A report view can compare the path independently of pagination, or inspect selected raw fields for an application-owned key. Use named composition patterns to create checked URI values, or select arbitrary raw components with cases and masks.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\HttpUriComponent;
+
+$uri = HttpUri::parse('HTTPS://example.com:00443/products/?');
+
+$uri->componentsOnly(HttpUriComponent::ORIGIN, HttpUriComponent::Path);
+// ['scheme' => 'HTTPS', 'host' => 'example.com',
+//  'port' => '00443', 'path' => '/products/']
+
+$other = $uri->withQuery('page=3');
+
+$uri->equals($other);                              // false
+$uri->equalsOnly($other, HttpUriComponent::Path);    // true
+$uri->equalsExcept($other, HttpUriComponent::Query); // true
+```
+
+Raw equality includes component presence and raw port spelling. Policies can additionally be compared with `equalsIncludingPolicies()`. A comparison scope is not a claim of resource or HTTP origin equivalence.
+
+See [selection and composition](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-components.md) and [slash representation](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-representation.md).
+
+### Switch endpoints
+
+Change the destination's scheme, host and port together, keeping the path and query.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\HttpUriComponent;
+
+$preview = HttpUri::parse('http://preview.example.com:8080/reports?year=2026');
+$production = HttpUri::parse('https://reports.example.com');
+
+$preview->replaceFrom($production, HttpUriComponent::ORIGIN)->value();
+// 'https://reports.example.com/reports?year=2026'
+```
+
+Selected donor fields include absence: here the donor's absent port removes the preview port. Use `withPath()`, `withQuery()` and other individual replacement methods when only one component changes, or `transform()` to compute a new raw component from its current value.
+
+See [replacement and transformation](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-replacement.md).
+
+### Apply partial URI updates
+
+A URI-shaped patch from application state can update only the fields it supplies. For example, switch the sort order without losing the current destination or fragment.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\HttpUriComponent;
+
+$base  = HttpUri::parse('https://example.com/catalog?sort=name#results');
+$patch = HttpUri::parse('?sort=price');
+
+$base->overlay($patch)->value();
+// 'https://example.com/catalog?sort=price#results'
+
+$base->overlay(HttpUri::parse('?'))->value();
+// 'https://example.com/catalog?#results'
+
+$base->replaceFrom($patch, HttpUriComponent::ALL)->value();
+// '?sort=price'
+
+$base->withQuery(null)->value();
+// 'https://example.com/catalog#results'
+```
+
+Overlay skips absent optional fields and an empty donor path; an explicitly empty optional field is copied. Exact replacement can remove a field that is absent in the donor. Use the operation that expresses the intended update, rather than treating absence and emptiness as the same.
+
+See [Overlay](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/Overlay.php).
+
+### Keep search filters across pagination
+
+Change the page number of a search reference without parsing its query into a map or regenerating unrelated fields.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\QueryKeyMatching;
+use Notonza\PhpUriEx\UriQuery;
+
+$catalog = HttpUri::parse(
+    'https://library.example.com/catalog/books/?tag=php&%74ag=uri&includeArchived&%70age=3#results',
+);
+
+$query = ($catalog->uriQuery() ?? UriQuery::parse(''))
+    ->except(['page'], QueryKeyMatching::Decoded)
+    ->append('page', '4');
+
+$catalog->withQuery($query->value())->value();
+// 'https://library.example.com/catalog/books/?tag=php&%74ag=uri&includeArchived&page=4#results'
+```
+
+Decoded key matching also removes the percent-encoded spelling `%70age`. The other fields retain their original order, encoding and equals-sign presence. Append adds a new field; it does not implicitly replace a previous occurrence.
+
+See [CatalogExport](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/CatalogExport.php) and [QueryTransformation](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/QueryTransformation.php).
+
+### Navigation state and breadcrumbs
+
+A navigation item may be considered active even when the current page has different pagination or a trailing slash. Choose that comparison explicitly.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\HttpUriComponent;
+use Notonza\PhpUriEx\TrailingSlashComparison;
+
+$current = HttpUri::parse('https://example.com/orders/?page=2');
+$link    = HttpUri::parse('https://example.com/orders');
+
+$current->equals($link); // false
+$current->equalsOnlyWith(
+    $link,
+    TrailingSlashComparison::Ignore,
+    HttpUriComponent::ORIGIN,
+    HttpUriComponent::Path,
+); // true
+```
+
+Derive breadcrumb paths using lexical hierarchy, independently of the query.
+
+```php
+use Notonza\PhpUriEx\UriPath;
+
+$section = UriPath::parse('/products');
+$current = UriPath::parse('/products/books/detail');
+
+$section->isAncestorOf($current);         // true
+$section->isAncestorOf('/products-old');  // false
+$current->parent()?->value();            // '/products/books'
+```
+
+These are deliberately chosen navigation relationships, not proofs of route equivalence, containment or authorization.
+
+See [RouteComparison](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/RouteComparison.php) and [PathHierarchy](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/PathHierarchy.php).
+
+### Build URIs
+
+Use reusable mutable construction state to create immutable values. Branch independently with `clone()`.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+
+$builder = HttpUri::builder()
+    ->scheme('https')
+    ->host('library.example.com')
+    ->path('/books');
+
+$first = $builder->clone()->query('page=1')->build();
+$second = $builder->clone()->query('page=2')->build();
+
+$first->value();  // 'https://library.example.com/books?page=1'
+$second->value(); // 'https://library.example.com/books?page=2'
+$builder->build()->value(); // 'https://library.example.com/books'
+```
+
+Construction is validated at `build()`, not after every setter. For application-owned query data, use PHP's standard `http_build_query()` with an explicit encoding convention and separator, as shown in [QueryParameters](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/QueryParameters.php).
+
+See [builder](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-builder.md).
+
+### Insert resource identifiers as path data
+
+Treat an application identifier as one segment even when it contains a slash or an already percent-looking sequence.
+
+```php
+use Notonza\PhpUriEx\UriPath;
+
+$items = UriPath::parse('/items');
+
+$items->append('a%2Fb')->value();        // '/items/a%2Fb'
+$items->appendSegment('a/b')->value();   // '/items/a%2Fb'
+$items->appendSegment('a%2Fb')->value(); // '/items/a%252Fb'
+```
+
+Use `append()` when joining raw path fragments, and `appendSegment()` when inserting unencoded data. Encoding a segment does not establish how a particular server will route it.
+
+See [PathTransformation](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/PathTransformation.php).
+
+### Resolve references
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+
+$document = HttpUri::parse('https://docs.example.com/manual/chapter/');
+$reference = HttpUri::parse('../images/diagram.svg');
+
+$document->resolve($reference)->value();
+// 'https://docs.example.com/manual/images/diagram.svg'
+
+$reference->resolveAgainst($document)->value();
+// 'https://docs.example.com/manual/images/diagram.svg'
+```
+
+Reference resolution requires an absolute HTTP(S) base and retains the receiver's policies. Absolute and network-path references can change the destination.
+
+See [resolution](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-resolution.md).
+
+### Normalize explicitly
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+
+$uri = HttpUri::parse('HTTPS://Example.COM:00443/a/../%7ebooks');
+
+$uri->normalize()->value();
+// 'https://example.com/~books'
+
+$uri->value();
+// 'HTTPS://Example.COM:00443/a/../%7ebooks'
+```
+
+Normalization follows the documented RFC 3986 and HTTP-specific rules. It preserves rootless dot segments and distinguishes absent and empty query or fragment fields. Normalization and resolution are distinct operations and need not commute.
+
+See [normalization](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-normalization.md).
 
 ## HttpUri
 
@@ -247,110 +608,6 @@ $result->value();
 The original URI remains unchanged. Component operations preserve the raw information they do not intentionally change, and HttpUri validates the resulting reference under its maintained policies.
 
 `uriPath()` always returns a `UriPath`. `uriQuery()` returns `null` for an absent query; a present empty query returns an empty `UriQuery`. Removing every field is not the same as removing the query component. Use `withQuery(null)` to remove the component explicitly.
-
-## Practical use cases
-
-### Select and compare components
-
-Use named composition patterns to create checked URI values, or select arbitrary raw components with cases and masks.
-
-```php
-use Notonza\PhpUriEx\HttpUriComponent;
-
-$uri->componentsOnly(HttpUriComponent::ORIGIN, HttpUriComponent::Path);
-// ['scheme' => 'HTTPS', 'host' => 'example.com',
-//  'port' => '00443', 'path' => '/products/']
-
-$other = $uri->withQuery('page=3');
-
-$uri->equals($other);                              // false
-$uri->equalsOnly($other, HttpUriComponent::Path);    // true
-$uri->equalsExcept($other, HttpUriComponent::Query); // true
-```
-
-Raw equality includes component presence and raw port spelling. Policies can additionally be compared with `equalsIncludingPolicies()`. A comparison scope is not a claim of resource or HTTP origin equivalence.
-
-See [selection and composition](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-components.md) and [slash representation](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-representation.md).
-
-### Switch endpoints
-
-Change the destination's scheme, host and port together, keeping the path and query.
-
-```php
-use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComponent;
-
-$preview = HttpUri::parse('http://preview.example.com:8080/reports?year=2026');
-$production = HttpUri::parse('https://reports.example.com');
-
-$preview->replaceFrom($production, HttpUriComponent::ORIGIN)->value();
-// 'https://reports.example.com/reports?year=2026'
-```
-
-Selected donor fields include absence: here the donor's absent port removes the preview port. Use `withPath()`, `withQuery()` and other individual replacement methods when only one component changes, or `transform()` to compute a new raw component from its current value.
-
-See [replacement and transformation](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-replacement.md).
-
-### Build URIs
-
-Use reusable mutable construction state to create immutable values. Branch independently with `clone()`.
-
-```php
-use Notonza\PhpUriEx\HttpUri;
-
-$builder = HttpUri::builder()
-    ->scheme('https')
-    ->host('library.example.com')
-    ->path('/books');
-
-$first = $builder->clone()->query('page=1')->build();
-$second = $builder->clone()->query('page=2')->build();
-
-$first->value();  // 'https://library.example.com/books?page=1'
-$second->value(); // 'https://library.example.com/books?page=2'
-$builder->build()->value(); // 'https://library.example.com/books'
-```
-
-Construction is validated at `build()`, not after every setter. For application-owned query data, use PHP's standard `http_build_query()` with an explicit encoding convention and separator, as shown in [QueryParameters](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/QueryParameters.php).
-
-See [builder](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-builder.md).
-
-### Resolve references
-
-```php
-use Notonza\PhpUriEx\HttpUri;
-
-$document = HttpUri::parse('https://docs.example.com/manual/chapter/');
-$reference = HttpUri::parse('../images/diagram.svg');
-
-$document->resolve($reference)->value();
-// 'https://docs.example.com/manual/images/diagram.svg'
-
-$reference->resolveAgainst($document)->value();
-// 'https://docs.example.com/manual/images/diagram.svg'
-```
-
-Reference resolution requires an absolute HTTP(S) base and retains the receiver's policies. Absolute and network-path references can change the destination.
-
-See [resolution](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-resolution.md).
-
-### Normalize explicitly
-
-```php
-use Notonza\PhpUriEx\HttpUri;
-
-$uri = HttpUri::parse('HTTPS://Example.COM:00443/a/../%7ebooks');
-
-$uri->normalize()->value();
-// 'https://example.com/~books'
-
-$uri->value();
-// 'HTTPS://Example.COM:00443/a/../%7ebooks'
-```
-
-Normalization follows the documented RFC 3986 and HTTP-specific rules. It preserves rootless dot segments and distinguishes absent and empty query or fragment fields. Normalization and resolution are distinct operations and need not commute.
-
-See [normalization](https://github.com/gachakra/php-uriex/blob/main/docs/http-uri-normalization.md).
 
 ## Behavioral policies
 
