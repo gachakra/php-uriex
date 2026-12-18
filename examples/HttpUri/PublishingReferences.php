@@ -12,14 +12,16 @@ use Notonza\PhpUriEx\WhenRelativePathWithHost;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 
-$endpoint = HttpUri::parse('HTTPS://LIBRARY.EXAMPLE.COM:8443');
+$origin   = 'HTTPS://LIBRARY.EXAMPLE.COM:8443';
 $imported = HttpUri::parse('../Catalog//Books/?lang=ja#results');
 
 $fields = [Component::Path, Component::Query, Component::Fragment];
 
-$preserved = $endpoint->replaceFrom($imported, ...$fields);
+$preserved = HttpUri::parse($origin)
+    ->replaceFrom($imported, ...$fields);
 
-$published = $endpoint->withPolicies(
+$published = HttpUri::parse(
+    $origin,
     WhenRelativePathWithHost::ToAbsoluteRemovingDots,
     SchemeAndHostCase::LowerCase,
     RepeatedPathSlashes::Collapse,
@@ -33,5 +35,4 @@ assert($published->as(Composition::Origin_Path_Query)->value(without: UriSlash::
 assert($preserved->equalsOnly($published, Component::Query, Component::Fragment));
 
 assert($imported->value() === '../Catalog//Books/?lang=ja#results');
-assert($endpoint->value() === 'HTTPS://LIBRARY.EXAMPLE.COM:8443');
 assert($published->policy(SchemeAndHostCase::class) === SchemeAndHostCase::LowerCase);

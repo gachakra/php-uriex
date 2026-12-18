@@ -84,14 +84,16 @@ use Notonza\PhpUriEx\SchemeAndHostCase;
 use Notonza\PhpUriEx\UriSlash;
 use Notonza\PhpUriEx\WhenRelativePathWithHost;
 
-$endpoint = HttpUri::parse('HTTPS://LIBRARY.EXAMPLE.COM:8443');
+$origin   = 'HTTPS://LIBRARY.EXAMPLE.COM:8443';
 $imported = HttpUri::parse('../Catalog//Books/?lang=ja#results');
 
 $fields = [Component::Path, Component::Query, Component::Fragment];
 
-$preserved = $endpoint->replaceFrom($imported, ...$fields);
+$preserved = HttpUri::parse($origin)
+    ->replaceFrom($imported, ...$fields);
 
-$published = $endpoint->withPolicies(
+$published = HttpUri::parse(
+    $origin,
     WhenRelativePathWithHost::ToAbsoluteRemovingDots,
     SchemeAndHostCase::LowerCase,
     RepeatedPathSlashes::Collapse,
@@ -112,7 +114,7 @@ $published->as(Composition::Origin_Path_Query)->value(without: UriSlash::Trailin
 $preserved->equalsOnly($published, Component::Query, Component::Fragment); // true
 ```
 
-The endpoint's policies govern the new reference, not the donor's policies. Mounting a rootless path on an endpoint is not resolving that reference against a base URI. The original imported reference stays unchanged.
+Choose policies at parse time and retain them for subsequent operations. The endpoint's policies govern the new reference, not the donor's policies. Mounting a rootless path on an endpoint is not resolving that reference against a base URI. The original imported reference stays unchanged.
 
 See [PublishingReferences](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/PublishingReferences.php).
 
@@ -611,7 +613,26 @@ The original URI remains unchanged. Component operations preserve the raw inform
 
 ## Behavioral policies
 
-HttpUri separates what a URI represents from how it behaves.
+HttpUri separates what a URI represents from how it behaves. Pass policies to `parse()` to apply them at construction and retain them for subsequent operations.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\RepeatedPathSlashes;
+use Notonza\PhpUriEx\SchemeAndHostCase;
+
+$uri = HttpUri::parse(
+    'HTTPS://MEDIA.EXAMPLE.COM/a//b',
+    SchemeAndHostCase::LowerCase,
+    RepeatedPathSlashes::Collapse,
+);
+
+$uri->value(); // 'https://media.example.com/a/b'
+
+$uri->withPath('/images//cover')->value();
+// 'https://media.example.com/images/cover'
+```
+
+Use `withPolicies()` to create a new value with different policies from an existing reference.
 
 ```php
 use Notonza\PhpUriEx\HttpUri;
