@@ -40,6 +40,7 @@ final class UriQueryTest extends TestCase {
             'flag=' => [$pair('flag', '')],
             'flag=0' => [$pair('flag', '0')],
             'flag=null' => [$pair('flag', 'null')],
+            '0=1&01=2&0' => [$pair('0', '1'), $pair('01', '2'), $pair('0', null)],
             'tag=php&tag=uri' => [$pair('tag', 'php'), $pair('tag', 'uri')],
             'a=1&&b=2&' => [$pair('a', '1'), $pair('', null), $pair('b', '2'), $pair('', null)],
             '&' => [$pair('', null), $pair('', null)],
@@ -54,6 +55,7 @@ final class UriQueryTest extends TestCase {
         }
 
         yield 'encoded delimiters' => ['a%26b=x%3Dy%2Bz', [$pair('a%26b', 'x%3Dy%2Bz')], [$pair('a&b', 'x=y+z')]];
+        yield 'encoded brackets' => ['ids%5B%5D=10', [$pair('ids%5B%5D', '10')], [$pair('ids[]', '10')]];
         yield 'encoded names' => ['a=1&%61=2', [$pair('a', '1'), $pair('%61', '2')], [$pair('a', '1'), $pair('a', '2')]];
         yield 'encoded bytes' => ['q=%00%FF%20', [$pair('q', '%00%FF%20')], [$pair('q', "\0\xFF ")]];
         yield 'decode once' => ['q=%252f', [$pair('q', '%252f')], [$pair('q', '%2f')]];
