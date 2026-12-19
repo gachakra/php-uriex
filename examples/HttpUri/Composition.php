@@ -9,10 +9,13 @@ use Notonza\PhpUriEx\UriSlash;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 
+// Derive the references needed by an application without manually splitting URI text.
 $uri = HttpUri::parse('https://catalog.example.com:8443/books/?lang=en#reviews');
 
+// Choose a composition for each use: request reference, endpoint, or display label.
 $requestReference = $uri->as(HttpUriComposition::Path_Query);
 $endpoint = $uri->as(HttpUriComposition::Origin);
+// The slash option affects the returned text, not the retained URI components.
 $label = $uri->as(HttpUriComposition::Host_Port_Path)->value(
     without: UriSlash::AuthorityPrefix,
 );
