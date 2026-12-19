@@ -16,6 +16,10 @@ assert($query->only(['tag', 'flag'])->value() === 'tag=php&tag=uri&flag');
 
 $updated = $query->except(['page'])->append('format', 'json')->appendData('q', 'a&b c');
 assert($uri->withQuery($updated->value())->value() === 'https://example.com/products?tag=php&tag=uri&flag&format=json&q=a%26b%20c#top');
+
+$path   = $uri->uriPath()->prepend('api')->appendSegment('a/b');
+$result = $uri->withPath($path->value())->withQuery($updated->value());
+assert($result->value() === 'https://example.com/api/products/a%2Fb?tag=php&tag=uri&flag&format=json&q=a%26b%20c#top');
 assert($uri->value() === 'https://example.com/products?tag=php&page=2&tag=uri&flag#top');
 
 $encoded = UriQuery::parse('a=1&%61=%2F&flag');
