@@ -18,7 +18,7 @@ interface UriComposition {
      * This inspection does not by itself guarantee vocabulary validation.
      *
      * Example:
-     * HttpUriComposition::Origin->mask(); // HttpUriComponent::ORIGIN
+     * HttpUriComposition::Origin->mask(); // \Notonza\PhpUriEx\Component\HttpUriComponent::ORIGIN
      */
     public function mask(): int;
 
@@ -28,7 +28,7 @@ interface UriComposition {
      *
      * Example:
      * HttpUriComposition::Path_Query->components();
-     * // [HttpUriComponent::Path, HttpUriComponent::Query]
+     * // [\Notonza\PhpUriEx\Component\HttpUriComponent::Path, \Notonza\PhpUriEx\Component\HttpUriComponent::Query]
      *
      * @return list<TComponent>
      */

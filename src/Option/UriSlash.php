@@ -16,7 +16,7 @@ enum UriSlash {
      * Address the authority prefix; it may be omitted only when no scheme is present.
      *
      * Example:
-     * HttpUri::parse('//example.com/books')->value(without: UriSlash::AuthorityPrefix);
+     * \Notonza\PhpUriEx\HttpUri::parse('//example.com/books')->value(without: UriSlash::AuthorityPrefix);
      * // 'example.com/books'
      */
     case AuthorityPrefix;
@@ -25,7 +25,7 @@ enum UriSlash {
      * Request a leading slash where the original path structure permits it.
      *
      * Example:
-     * HttpUri::parse('books')->value(with: UriSlash::Leading); // '/books'
+     * \Notonza\PhpUriEx\HttpUri::parse('books')->value(with: UriSlash::Leading); // '/books'
      */
     case Leading;
 
@@ -33,7 +33,7 @@ enum UriSlash {
      * Request or omit optional trailing path slashes.
      *
      * Example:
-     * HttpUri::parse('/books/')->value(without: UriSlash::Trailing); // '/books'
+     * \Notonza\PhpUriEx\HttpUri::parse('/books/')->value(without: UriSlash::Trailing); // '/books'
      */
     case Trailing;
 }

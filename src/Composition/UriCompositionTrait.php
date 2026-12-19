@@ -47,7 +47,7 @@ trait UriCompositionTrait {
      *
      * Example:
      * HttpUriComposition::Path_Query->components();
-     * // [HttpUriComponent::Path, HttpUriComponent::Query]
+     * // [\Notonza\PhpUriEx\Component\HttpUriComponent::Path, \Notonza\PhpUriEx\Component\HttpUriComponent::Query]
      *
      * @return list<TComponent>
      * @throws LogicException If the vocabulary or backing mask is invalid.

@@ -33,6 +33,7 @@ A build invokes the same checked component construction path as ordinary replace
 For example, component objects can be supplied without an explicit value() call:
 
 ```php
+use Notonza\PhpUriEx\HttpUri;
 use Notonza\PhpUriEx\UriPath;
 use Notonza\PhpUriEx\UriQuery;
 

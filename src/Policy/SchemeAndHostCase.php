@@ -15,7 +15,7 @@ enum SchemeAndHostCase implements HttpUriPolicy {
      * Retain the spelling of the scheme and host (default).
      *
      * Example:
-     * HttpUri::parse('HTTPS://EXAMPLE.COM/Books', SchemeAndHostCase::Preserve)->value();
+     * \Notonza\PhpUriEx\HttpUri::parse('HTTPS://EXAMPLE.COM/Books', SchemeAndHostCase::Preserve)->value();
      * // 'HTTPS://EXAMPLE.COM/Books'
      */
     case Preserve;
@@ -24,7 +24,7 @@ enum SchemeAndHostCase implements HttpUriPolicy {
      * Lowercase the scheme and raw host letters without changing the path.
      *
      * Example:
-     * HttpUri::parse('HTTPS://EXAMPLE.COM/Books', SchemeAndHostCase::LowerCase)->value();
+     * \Notonza\PhpUriEx\HttpUri::parse('HTTPS://EXAMPLE.COM/Books', SchemeAndHostCase::LowerCase)->value();
      * // 'https://example.com/Books'
      */
     case LowerCase;
