@@ -129,10 +129,10 @@ $query = $uri->uriQuery();
 assert($query !== null);
 
 $updated = $query->except(['page'])->append('format', 'json');
-$uri->withQuery($updated->value())->value();
+$uri->withQuery($updated)->value();
 // '/products?tag=php&tag=uri&format=json#top'
 
-$uri->withQuery($query->only([])->value())->value();
+$uri->withQuery($query->only([]))->value();
 // '/products?#top'
 ~~~
 
@@ -152,11 +152,11 @@ $uri = HttpUri::parse('/orders?tag=php&flag#top');
 
 $uri->query();             // 'tag=php&flag'
 $uri->uriQuery()?->value(); // 'tag=php&flag'
-$uri->withQuery(UriQuery::parse('flag=')->value())->value();
+$uri->withQuery(UriQuery::parse('flag='))->value();
 // '/orders?flag=#top'
 ~~~
 
-HttpUri::uriQuery() extracts the current raw query. An absent query is null; a present empty query is an empty UriQuery. Existing string accessors, replacement and builder signatures are unchanged. Pass value() explicitly when inserting a query; use null in the existing scalar setter to remove the query component.
+HttpUri::uriQuery() extracts the current raw query. An absent query is null; a present empty query is an empty UriQuery. The scalar accessor remains unchanged. Pass a UriQuery or raw string to withQuery() or HttpUriBuilder::query(); a UriQuery contributes its current raw value. Use null to remove the query component, not an empty UriQuery.
 
 ## Equality, serialization and security
 

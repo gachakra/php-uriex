@@ -12,7 +12,7 @@ The factory rejects malformed references, non-HTTP(S) schemes and empty hosts in
 
 For structural path inspection, [uriPath()](uri-path.md) returns an independent UriPath of the current raw path. The scalar path() contract is unchanged.
 
-For ordered query inspection, [uriQuery()](uri-query.md) returns an independent UriQuery of the current raw query, or null if the query is absent. A present empty query returns an empty UriQuery. The scalar query() contract is unchanged.
+For ordered query inspection, [uriQuery()](uri-query.md) returns an independent UriQuery of the current raw query, or null if the query is absent. A present empty query returns an empty UriQuery. The scalar query() contract is unchanged. withPath(), withQuery() and the corresponding builder setters also accept their respective component value objects; see [replacement](http-uri-replacement.md) and [builder](http-uri-builder.md).
 
 ## Equality and serialization
 

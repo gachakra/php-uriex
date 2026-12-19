@@ -54,11 +54,11 @@ $uri = HttpUri::parse('https://example.com/products/a%2Fb');
 $uri->path();              // '/products/a%2Fb' (string)
 $uri->uriPath()->value();   // '/products/a%2Fb'
 
-$uri->withPath(UriPath::parse('orders')->value())->value();
+$uri->withPath(UriPath::parse('orders'))->value();
 // 'https://example.com/orders'
 ~~~
 
-HttpUri::uriPath() extracts the current completed path, not original pre-policy input. No URI policies are transferred. Existing string accessors, replacement and builder signatures remain unchanged; pass value() explicitly when inserting a UriPath. A valid standalone path may be invalid in a particular reference context: for example, '//orders' without authority or a rootless first segment containing a colon. HttpUri's existing checked construction and receiver policies govern insertion. Invalid raw paths or incompatible URI roles throw InvalidArgumentException.
+HttpUri::uriPath() extracts the current completed path, not original pre-policy input. No URI policies are transferred. The scalar accessor remains unchanged. Pass a UriPath or a raw string to withPath() or HttpUriBuilder::path(); a UriPath contributes its current raw value. A valid standalone path may be invalid in a particular reference context: for example, '//orders' without authority or a rootless first segment containing a colon. HttpUri's existing checked construction and receiver policies govern insertion. Invalid raw paths or incompatible URI roles throw InvalidArgumentException.
 
 URI-shaped text can itself be valid raw path data. UriPath::parse() does not extract a path from a URI or reject valid path characters merely because they resemble a scheme or authority. For extraction, use HttpUri::parse()->uriPath() instead.
 
@@ -76,7 +76,7 @@ $path->isRelative(); // true
 HttpUri::parse($text)->uriPath()->value();
 // '/orders'
 
-HttpUri::parse('https://preview.example.com')->withPath($path->value())->value();
+HttpUri::parse('https://preview.example.com')->withPath($path)->value();
 // 'https://preview.example.com/https://example.com/orders'
 ~~~
 
@@ -169,7 +169,7 @@ $path->toAbsolute()->collapseSlashes()->removeDotSegments()->value(); // '/b'
 $uri = HttpUri::parse('https://example.com/old', WhenRelativePathWithHost::ToAbsoluteRemovingDots,
     RepeatedPathSlashes::Collapse);
 
-$uri->withPath($path->value())->value(); // 'https://example.com/a/b'
+$uri->withPath($path)->value(); // 'https://example.com/a/b'
 ~~~
 
 The order is deliberate; do not collapse empty segments before a dot operation that needs to interpret them. UriPath does not guarantee a valid enclosing URI or safe destination. See [ADR 0019](adr/0019-explicit-path-form-and-slash-transformations.md) and [PathForm.php](../examples/HttpUri/PathForm.php).
