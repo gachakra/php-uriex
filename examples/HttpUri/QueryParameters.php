@@ -16,6 +16,7 @@ $parameters = [
     'page'    => 1,
 ];
 
+// Encode application-owned parameters, then derive the next page by changing only its query.
 $first = $catalog->withQuery(http_build_query($parameters, arg_separator: '&', encoding_type: PHP_QUERY_RFC3986));
 
 $parameters['page'] = 2;

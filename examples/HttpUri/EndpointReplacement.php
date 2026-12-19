@@ -7,9 +7,11 @@ use Notonza\PhpUriEx\HttpUriComponent;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 
+// Publish a report under a new service endpoint without rebuilding its path or query.
 $report = HttpUri::parse('http://preview.example.com:8080/reports/monthly?year=2026');
 $service = HttpUri::parse('https://reports.example.com');
 
+// Exact origin replacement also removes the receiver's port when the donor has none.
 $published = $report->replaceFrom($service, HttpUriComponent::ORIGIN);
 
 assert($published->value() === 'https://reports.example.com/reports/monthly?year=2026');

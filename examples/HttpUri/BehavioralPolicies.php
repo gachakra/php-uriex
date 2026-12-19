@@ -9,13 +9,16 @@ use Notonza\PhpUriEx\WhenRelativePathWithHost;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 
+// Adopt consistent scheme, host, and path spelling without changing the original value.
 $raw = HttpUri::parse('HTTPS://MEDIA.EXAMPLE.COM/a//b');
 $consistent = $raw->withPolicies(SchemeAndHostCase::LowerCase, RepeatedPathSlashes::Collapse);
 
 assert($raw->value() === 'HTTPS://MEDIA.EXAMPLE.COM/a//b');
 assert($consistent->value() === 'https://media.example.com/a/b');
+// Maintained policies also apply to a later replacement.
 assert($consistent->withPath('/images//cover')->value() === 'https://media.example.com/images/cover');
 
+// Choose the same policy set during parsing rather than after construction.
 $parsed = HttpUri::parse(
     'HTTPS://MEDIA.EXAMPLE.COM/a//b',
     SchemeAndHostCase::LowerCase,
