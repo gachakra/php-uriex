@@ -6,7 +6,7 @@ namespace Tests;
 
 use InvalidArgumentException;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\QueryKeyMatching;
+use Notonza\PhpUriEx\Option\QueryKeyMatching;
 use Notonza\PhpUriEx\UriQuery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

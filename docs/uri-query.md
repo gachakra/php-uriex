@@ -56,7 +56,27 @@ UriQuery::parse('a=1&%61=2')->decodedPairs();
 // [['key' => 'a', 'value' => '1'], ['key' => 'a', 'value' => '2']]
 ~~~
 
-Both views leave the original raw string unchanged. Rejoining the raw inspected fields with ampersands and their original equals-sign presence reconstructs the exact raw query. This does not define a factory accepting arbitrary lists: a singleton empty valueless field would join to the empty raw string, which has no pairs under the current rule. Selection and append reject this unrepresentable result; arbitrary pair-list generation remains a separate decision.
+Both views leave the original raw string unchanged. Rejoining the raw inspected fields with ampersands and their original equals-sign presence reconstructs the exact raw query. A singleton empty valueless field would join to the empty raw string, which has no pairs under the current rule. Construction from pairs, selection and append reject this unrepresentable result.
+
+## Constructing from raw pairs
+
+`UriQuery::fromPairs(array $pairs)` accepts a zero-based ordered list of named arrays with exactly two entries, `key: string` and `value: string|null`. Array member order within a pair is immaterial. It preserves occurrence order, duplicate keys, null versus empty values, raw spelling and representable empty fields. It does not infer data types, encode inputs or handle associative query maps.
+
+~~~php
+use Notonza\PhpUriEx\UriQuery;
+
+$query = UriQuery::fromPairs([
+    ['key' => 'tag',   'value' => 'php'],
+    ['key' => 'tag',   'value' => 'uri'],
+    ['key' => 'flag',  'value' => null],
+    ['key' => 'empty', 'value' => ''],
+    ['key' => 'q',     'value' => 'a%2Fb+c'],
+]);
+$query->value(); // 'tag=php&tag=uri&flag&empty=&q=a%2Fb+c'
+UriQuery::fromPairs([])->value(); // ''
+~~~
+
+A key containing a literal ampersand or equals sign, or a value containing a literal ampersand, would introduce unrequested field structure and is rejected. Other raw syntax is validated as usual. A single empty-name valueless field is unrepresentable, but two such fields produce '&', and an empty name with an empty value produces '='. Non-list input, missing or extra pair members and non-string/non-null data are rejected rather than coerced. For every existing UriQuery, `UriQuery::fromPairs($query->pairs())` reconstructs its exact raw value. See [ADR 0028](adr/0028-construct-components-from-raw-structures.md) and [QueryTransformation.php](../examples/HttpUri/QueryTransformation.php).
 
 ## Key presence and value lookup
 
@@ -92,7 +112,7 @@ See [ADR 0024](adr/0024-explicit-query-key-lookup.md).
 only() retains every field whose key matches any supplied selector; except() omits every such field. Both take an array of string selectors (array indexes are ignored), with optional QueryKeyMatching::Raw or QueryKeyMatching::Decoded. Raw matching is the default. A decoded match compares the stored key decoded once to the supplied already decoded selector, while the resulting fields always retain their exact raw spelling.
 
 ~~~php
-use Notonza\PhpUriEx\QueryKeyMatching;
+use Notonza\PhpUriEx\Option\QueryKeyMatching;
 use Notonza\PhpUriEx\UriQuery;
 
 $query = UriQuery::parse('a=1&%61=%2F&flag');
@@ -129,10 +149,10 @@ $query = $uri->uriQuery();
 assert($query !== null);
 
 $updated = $query->except(['page'])->append('format', 'json');
-$uri->withQuery($updated->value())->value();
+$uri->withQuery($updated)->value();
 // '/products?tag=php&tag=uri&format=json#top'
 
-$uri->withQuery($query->only([])->value())->value();
+$uri->withQuery($query->only([]))->value();
 // '/products?#top'
 ~~~
 
@@ -152,11 +172,11 @@ $uri = HttpUri::parse('/orders?tag=php&flag#top');
 
 $uri->query();             // 'tag=php&flag'
 $uri->uriQuery()?->value(); // 'tag=php&flag'
-$uri->withQuery(UriQuery::parse('flag=')->value())->value();
+$uri->withQuery(UriQuery::parse('flag='))->value();
 // '/orders?flag=#top'
 ~~~
 
-HttpUri::uriQuery() extracts the current raw query. An absent query is null; a present empty query is an empty UriQuery. Existing string accessors, replacement and builder signatures are unchanged. Pass value() explicitly when inserting a query; use null in the existing scalar setter to remove the query component.
+HttpUri::uriQuery() extracts the current raw query. An absent query is null; a present empty query is an empty UriQuery. The scalar accessor remains unchanged. Pass a UriQuery or raw string to withQuery() or HttpUriBuilder::query(); a UriQuery contributes its current raw value. Use null to remove the query component, not an empty UriQuery.
 
 ## Equality, serialization and security
 

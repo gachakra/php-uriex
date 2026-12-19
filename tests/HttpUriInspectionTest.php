@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests;
 
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\RepeatedPathSlashes;
-use Notonza\PhpUriEx\SchemeAndHostCase;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\SchemeAndHostCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

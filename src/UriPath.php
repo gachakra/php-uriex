@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Notonza\PhpUriEx;
 
 use InvalidArgumentException;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
 use Stringable;
 use Uri\Rfc3986\Uri;
 
@@ -13,6 +14,9 @@ use Uri\Rfc3986\Uri;
  */
 final readonly class UriPath implements Stringable {
 
+    /**
+     * Store a validated raw path without retaining a construction-time slash choice.
+     */
     private function __construct(
         #[\SensitiveParameter] private string $path,
     ) {}
@@ -47,6 +51,43 @@ final readonly class UriPath implements Stringable {
         return new self($path);
     }
 
+    /**
+     * Construct a path from an ordered list of raw segments and its rootedness.
+     * Preserve empty segments, percent spelling and dots. No encoding or joining
+     * normalization is performed. The absolute flag denotes a literal leading slash.
+     *
+     * Example:
+     * UriPath::fromSegments(['api', 'a%2Fb', ''], absolute: true)->value(); // '/api/a%2Fb/'
+     * UriPath::fromSegments([''], absolute: true)->value(); // '/'
+     *
+     * @param list<string> $segments
+     * @throws InvalidArgumentException If the segments or requested form have no exact raw representation.
+     */
+    public static function fromSegments(#[\SensitiveParameter] array $segments, bool $absolute = false): self {
+        if (!array_is_list($segments)) {
+            throw new InvalidArgumentException('URI path segments must be a list.');
+        }
+
+        foreach ($segments as $segment) {
+            if (!is_string($segment) || str_contains($segment, '/')) {
+                throw new InvalidArgumentException('URI path segments must be raw strings without literal slashes.');
+            }
+        }
+
+        if (($absolute && $segments === []) || (!$absolute && ($segments[0] ?? null) === '')) {
+            throw new InvalidArgumentException('URI path segment list has no exact representation in the requested form.');
+        }
+
+        return self::parse(($absolute ? '/' : '') . implode('/', $segments));
+    }
+
+    /**
+     * Validate raw path grammar in an isolated native URI authority context.
+     * Temporarily root nonempty rootless input for validation only; ensure the
+     * candidate remains a path, without introducing query or fragment fields.
+     *
+     * @throws InvalidArgumentException If the raw path cannot be represented faithfully.
+     */
     private static function validate(#[\SensitiveParameter] string $path): void {
         // Avoid the native NUL-byte ValueError on PHP 8.5.0.
         if (str_contains($path, "\0")) {
@@ -174,6 +215,12 @@ final readonly class UriPath implements Stringable {
         return $this->prepend(self::encodeSegment($segment));
     }
 
+    /**
+     * Encode nonempty unencoded byte data once as a single raw segment.
+     * Reject empty data rather than treating it as an identity path operand.
+     *
+     * @throws InvalidArgumentException If the segment is empty.
+     */
     private static function encodeSegment(#[\SensitiveParameter] string $segment): string {
         if ($segment === '') {
             throw new InvalidArgumentException('Segment data must be nonempty.');
@@ -182,6 +229,11 @@ final readonly class UriPath implements Stringable {
         return rawurlencode($segment);
     }
 
+    /**
+     * Join two raw path fragments by sharing or inserting one junction slash.
+     * Treat empty operands as identities; preserve all other spelling and slashes.
+     * Receiver-oriented form handling belongs to append() or prepend().
+     */
     private static function join(
         #[\SensitiveParameter] string $left,
         #[\SensitiveParameter] string $right,
@@ -323,6 +375,10 @@ final readonly class UriPath implements Stringable {
         return $path === null ? null : self::parse($path);
     }
 
+    /**
+     * Compute the raw lexical parent without creating another UriPath.
+     * Return null when no parent exists; retain root at the first slash boundary.
+     */
     private function parentPath(): ?string {
         if ($this->isEmpty() || $this->isRoot()) {
             return null;

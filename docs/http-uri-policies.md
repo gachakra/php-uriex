@@ -4,8 +4,8 @@ HttpUri keeps the current raw URI components separate from the immutable setting
 
 ~~~php
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\SchemeAndHostCase;
-use Notonza\PhpUriEx\WhenRelativePathWithHost;
+use Notonza\PhpUriEx\Policy\SchemeAndHostCase;
+use Notonza\PhpUriEx\Policy\WhenRelativePathWithHost;
 
 $reference = HttpUri::parse(
     '../Orders?#',
@@ -39,7 +39,7 @@ Both parse() and withPolicies() accept variadic policy cases. Duplicate policy t
 
 ## Host and path replacement
 
-withHost(?string $host) replaces the raw host, removing it with null. withPath(string $path) replaces the raw path, including the empty string. The arguments are raw component values, not URI strings or decoded values. Other components are retained. Invalid component syntax or a resulting structural conflict is rejected, rather than silently removing dependent components or repairing their interpretation.
+withHost(?string $host) replaces the raw host, removing it with null. withPath(string|UriPath $path) replaces the raw path, including the empty string. A UriPath contributes its current raw value. The arguments represent raw components, not URI strings or decoded values. Other components are retained. Invalid component syntax or a resulting structural conflict is rejected, rather than silently removing dependent components or repairing their interpretation.
 
 WhenRelativePathWithHost applies only when the intended result combines a nonempty host with a nonempty rootless path. Parsing a valid relative reference does not trigger it.
 
@@ -80,8 +80,8 @@ $uri->withPolicies(SchemeAndHostCase::Preserve)
 RepeatedPathSlashes::Collapse replaces each run of two or more adjacent literal slashes in the raw path with one slash. Preserve (the default) leaves those runs intact. Authority delimiters, percent-encoded slashes, query and fragment are unaffected. Collapse does not remove dot segments and is not RFC normalization.
 
 ~~~php
-use Notonza\PhpUriEx\RepeatedPathSlashes;
-use Notonza\PhpUriEx\UriSlash;
+use Notonza\PhpUriEx\Option\UriSlash;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
 
 $uri = HttpUri::parse(
     'https://example.com//a///b//',

@@ -22,11 +22,11 @@ Implementation, design acceptance and publication are distinct. Each release req
 - **Comparison:** explicit trailing-slash-insensitive comparison for route-oriented use cases under [ADR 0015](adr/0015-explicit-trailing-slash-comparison.md), independently of component selection and exact equality.
 - **Overlay:** applies selected present donor components while retaining other receiver information in the candidate tuple, subject to the receiver's construction and maintained policies. Exact replacement remains distinct. See [ADR 0016](adr/0016-presence-based-component-overlay.md).
 
-## Component value objects: next release candidate
+## Released: component value object foundations (v1.2.0)
 
-The path and query foundations establish independent component values. Aim for independently useful foundational capabilities in both components within a joint release, rather than completing every operation on one component before introducing the other. The exact scope remains open. Preserve scalar accessors and current raw contracts; further accessors and accepted input types require separate design decisions.
+The path and query foundations establish independent component values. They retain the scalar accessors and raw contracts, enabling each component to develop independently.
 
-### UriPath — implemented on develop, not yet released
+### UriPath
 
 - Immutable raw path foundation, segment inspection and HttpUri accessor: [ADR 0017](adr/0017-establish-uri-path-value-object.md).
 - Raw path joining and encoded segment insertion: [ADR 0018](adr/0018-explicit-path-joining-and-segment-encoding.md).
@@ -36,14 +36,22 @@ The path and query foundations establish independent component values. Aim for i
 
 Further positional and matching-based operations are not prerequisites for introducing UriQuery.
 
-### UriQuery — implemented on develop, not yet released
+### UriQuery
 
 - Immutable exact raw query value, ordered named-array field inspection, explicit percent decoding, exact equality and versioned serialization: [ADR 0023](adr/0023-establish-uri-query-value-object.md).
 - Nullable HttpUri component accessor distinguishes an absent query from a present empty query without changing scalar APIs.
 - Exact raw and explicitly decoded key presence and ordered all-occurrence value lookup: [ADR 0024](adr/0024-explicit-query-key-lookup.md).
 - Raw-preserving key selection (raw or decoded matching), raw field append and explicit byte-data append: [ADR 0025](adr/0025-query-field-selection-and-append.md).
 
-See the [UriQuery guide](uri-query.md) for the foundation contracts. The view preserves duplicates, raw spelling, empty fields and valueless versus empty values without imposing an associative-map or HTML form interpretation. Selection and single-field append reject the unrepresentable singleton empty valueless result. Batch generation, replacement and conflict-handling operations remain separate design decisions.
+See the [UriQuery guide](uri-query.md) for the foundation contracts. The view preserves duplicates, raw spelling, empty fields and valueless versus empty values without imposing an associative-map or HTML form interpretation. Selection and single-field append reject the unrepresentable singleton empty valueless result. Structured raw generation becomes available in v2.0.0; typed data generation, replacement and conflict-handling operations remain separate design decisions.
+
+## v2.0.0: component construction and input
+
+Dedicated HttpUri and builder path/query setters accept their corresponding component values as well as scalar input under [ADR 0027](adr/0027-accept-component-value-objects-in-http-uri-construction.md). The generic scalar replacement and transformation contracts are unchanged.
+
+Raw structural factories construct path and query values from ordered raw segments with explicit rootedness and ordered named-array pairs respectively, rejecting unrepresentable structures under [ADR 0028](adr/0028-construct-components-from-raw-structures.md). Byte-data generation and typed conventions remain separate.
+
+Supporting types are organized by responsibility under [ADR 0026](adr/0026-organize-uri-types-by-responsibility.md). See the [namespace migration guide](namespace-migration.md) for the breaking changes in fully qualified names.
 
 ## Further component operations — proposed or deferred
 

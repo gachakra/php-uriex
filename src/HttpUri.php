@@ -5,13 +5,34 @@ declare(strict_types=1);
 namespace Notonza\PhpUriEx;
 
 use InvalidArgumentException;
+use Notonza\PhpUriEx\Component\HttpUriComponent;
+use Notonza\PhpUriEx\Composition\HttpUriComposition;
 use Notonza\PhpUriEx\Internal\HttpUriPolicies;
 use Notonza\PhpUriEx\Internal\RawComponents;
+use Notonza\PhpUriEx\Option\TrailingSlashComparison;
+use Notonza\PhpUriEx\Option\UriSlash;
+use Notonza\PhpUriEx\Policy\HttpUriPolicy;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\SchemeAndHostCase;
+use Notonza\PhpUriEx\Policy\WhenRelativePathWithHost;
 use Stringable;
 use Uri\Rfc3986\Uri;
 
+/**
+ * Immutable HTTP(S) URI or relative URI reference in an HTTP context.
+ * Wrap PHP's native RFC 3986 URI together with exact raw port spelling and
+ * effective behavioral policies. Checked construction preserves raw component
+ * roles; representation, normalization and resolution are distinct operations.
+ *
+ * URI syntax and structural validity do not establish network safety,
+ * authorization or resource identity.
+ */
 final readonly class HttpUri implements Stringable {
 
+    /**
+     * Store an already validated native URI, its matching raw port spelling and policies.
+     * Factories and checked reconstruction establish this invariant before construction.
+     */
     private function __construct(
         #[\SensitiveParameter]
         private Uri             $uri,
@@ -64,8 +85,11 @@ final readonly class HttpUri implements Stringable {
 
     /**
      * Validate the exact supplied reference, before any policy can alter its spelling.
+     * Reject native acceptance failures, unsupported schemes, empty authorities,
+     * and raw representation mismatches; return the native object and its matching tuple.
      *
      * @return array{Uri, RawComponents}
+     * @throws InvalidArgumentException If the reference cannot be represented faithfully.
      */
     private static function parseReference(#[\SensitiveParameter] string $value): array {
         // PHP 8.5.0 throws ValueError for a raw NUL byte before native parsing (GH-20366).
@@ -326,6 +350,13 @@ final readonly class HttpUri implements Stringable {
         return $this->rawComponents()->select(HttpUriComponent::ALL & ~self::componentMask(...$components));
     }
 
+    /**
+     * Combine the supplied single-bit cases and integer masks into one validated mask.
+     * An empty selection is zero; duplicate or overlapping selections are harmless.
+     * Reject each negative mask or mask containing unknown component bits.
+     *
+     * @throws InvalidArgumentException If a supplied mask is invalid.
+     */
     private static function componentMask(HttpUriComponent|int ...$components): int {
         $mask = HttpUriComponent::NONE;
 
@@ -466,30 +497,30 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
-     * Replace the raw path using the receiver's policies.
+     * Replace the raw path from a string or UriPath using the receiver's policies.
      * Empty and already rooted paths do not trigger relative-path conversion.
      *
      * Example:
      * HttpUri::parse('//example.com', WhenRelativePathWithHost::ToAbsoluteRemovingDots)
-     *     ->withPath('../Orders')->value(); // '//example.com/Orders'
+     *     ->withPath(UriPath::parse('../Orders'))->value(); // '//example.com/Orders'
      *
      * @throws InvalidArgumentException If the candidate path or resulting URI is invalid.
      */
-    public function withPath(#[\SensitiveParameter] string $path): self {
-        return $this->replace(HttpUriComponent::Path, $path);
+    public function withPath(#[\SensitiveParameter] string|UriPath $path): self {
+        return $this->replace(HttpUriComponent::Path, $path instanceof UriPath ? $path->value() : $path);
     }
 
     /**
-     * Replace the raw query; null removes it and an empty string retains the delimiter.
+     * Replace the raw query from a string or UriQuery; null removes it and an empty value retains the delimiter.
      * The receiver's policies apply; other raw components are retained subject to those policies.
      *
      * Example:
-     * HttpUri::parse('/orders')->withQuery('')->value(); // '/orders?'
+     * HttpUri::parse('/orders')->withQuery(UriQuery::parse(''))->value(); // '/orders?'
      *
      * @throws InvalidArgumentException If the candidate or resulting URI is invalid.
      */
-    public function withQuery(#[\SensitiveParameter] ?string $query): self {
-        return $this->replace(HttpUriComponent::Query, $query);
+    public function withQuery(#[\SensitiveParameter] string|UriQuery|null $query): self {
+        return $this->replace(HttpUriComponent::Query, $query instanceof UriQuery ? $query->value() : $query);
     }
 
     /**
@@ -726,8 +757,11 @@ final readonly class HttpUri implements Stringable {
         return self::finish($validated, $intended, $intended, $this->effectivePolicies);
     }
 
-    // Selective percent normalization for fields whose raw structure matters.
-    // Decode only ASCII unreserved bytes; all other triplets remain encoded.
+    /**
+     * Normalize percent triplets without changing the structure of raw fields.
+     * Decode only ASCII unreserved bytes; uppercase the hexadecimal spelling of
+     * every other complete triplet, leaving those bytes encoded.
+     */
     private static function normalizePercentEncoding(#[\SensitiveParameter] string $value): string {
         return preg_replace_callback(
             '~%[0-9A-Fa-f]{2}~',
@@ -771,6 +805,14 @@ final readonly class HttpUri implements Stringable {
         return self::resolveReference($base, $this, $this->effectivePolicies);
     }
 
+    /**
+     * Resolve using the native RFC 3986 implementation against an absolute HTTP(S) base.
+     * Check the expected inherited authority, path, query and fragment roles and
+     * validate the resolved raw tuple before applying the supplied retained policies.
+     * Do not use conditional rooting to repair a resolution result.
+     *
+     * @throws InvalidArgumentException If the base, native result or retained roles are invalid.
+     */
     private static function resolveReference(
         #[\SensitiveParameter] self $base,
         #[\SensitiveParameter] self $reference,
@@ -821,6 +863,9 @@ final readonly class HttpUri implements Stringable {
         return self::finish($validated, $raw, $raw, $policies);
     }
 
+    /**
+     * Extract the current raw tuple, preserving the separately retained port spelling.
+     */
     private function rawComponents(): RawComponents {
         return RawComponents::fromNative($this->uri, $this->rawPort);
     }
@@ -830,8 +875,15 @@ final readonly class HttpUri implements Stringable {
      * Validate lexical roles before a conversion can erase malformed data.
      * The temporary rooted candidate makes the sole supported host/path
      * conflict representable for validation without a completed HttpUri.
+     * Conditional rooting and dot removal precede maintained policy conversion.
+     *
+     * Example:
+     * $raw = new RawComponents('https', null, 'example.com', null, '../orders', '', null);
+     * $policies = new HttpUriPolicies(WhenRelativePathWithHost::ToAbsoluteRemovingDots);
+     * HttpUri::fromComponents($raw, $policies)->value(); // 'https://example.com/orders?'
      *
      * @internal
+     * @throws InvalidArgumentException If the intended tuple cannot form a valid HTTP URI.
      */
     public static function fromComponents(
         #[\SensitiveParameter]
@@ -859,8 +911,11 @@ final readonly class HttpUri implements Stringable {
         return self::finish($uri, $candidate, $intended, $policies);
     }
 
-    // The validated tuple belongs to the supplied native object. Revalidate
-    // if any authorized conversion changes the intended final components.
+    /**
+     * Apply maintained policies and construct the completed immutable value.
+     * The validated tuple belongs to the supplied native object. Reuse that object
+     * only when the final raw tuple is identical; otherwise revalidate the final roles.
+     */
     private static function finish(
         #[\SensitiveParameter]
         Uri             $uri,
@@ -879,6 +934,12 @@ final readonly class HttpUri implements Stringable {
         return new self($uri, $final->port, $policies);
     }
 
+    /**
+     * Render the intended tuple, parse it and compare every raw component exactly.
+     * Reject results that parse successfully but reinterpret structural roles.
+     *
+     * @throws InvalidArgumentException If parsing fails or the reparsed tuple differs.
+     */
     private static function validateComponents(#[\SensitiveParameter] RawComponents $intended): Uri {
         [$uri, $actual] = self::parseReference($intended->render());
 
@@ -889,7 +950,12 @@ final readonly class HttpUri implements Stringable {
         return $uri;
     }
 
-    // Conditional rooting and literal dot removal, if needed, have already run.
+    /**
+     * Apply maintained scheme/host case and repeated path slash settings.
+     * The enclosing candidate has been validated; any conditional rooting and
+     * literal dot removal have already run. Skip slash collapse on unchanged paths.
+     * The caller validates final URI roles if the tuple changes.
+     */
     private static function applyMaintainedPolicies(
         #[\SensitiveParameter]
         RawComponents   $raw,
@@ -907,6 +973,10 @@ final readonly class HttpUri implements Stringable {
         return $raw;
     }
 
+    /**
+     * Apply the chosen spelling policy only to the raw scheme and host.
+     * Preserve leaves the candidate unchanged; LowerCase retains percent triplets.
+     */
     private static function applyCase(
         #[\SensitiveParameter]
         RawComponents     $raw,
@@ -922,6 +992,10 @@ final readonly class HttpUri implements Stringable {
         );
     }
 
+    /**
+     * Lowercase literal ASCII letters in the raw host without changing percent triplets.
+     * This is a spelling operation, not IP normalization or host equivalence.
+     */
     private static function lowerHost(#[\SensitiveParameter] string $host): string {
         // Percent triplets retain their exact spelling; only literal ASCII letters change.
         return preg_replace_callback(
@@ -932,8 +1006,13 @@ final readonly class HttpUri implements Stringable {
         ) ?? throw new InvalidArgumentException('Unable to apply URI host case policy.');
     }
 
-    // Extract only from a reference already accepted by the native parser.
-    // Authority delimiters, userinfo and bracketed IP literals are handled separately.
+    /**
+     * Extract the raw port from a reference already accepted by the native parser.
+     * Preserve absent, empty and zero-padded port fields distinctly. Isolate
+     * authority, userinfo and bracketed IP literals before locating the port.
+     *
+     * @throws InvalidArgumentException If the authority representation is inconsistent.
+     */
     private static function extractRawPort(#[\SensitiveParameter] string $value): ?string {
         if (preg_match('~\A(?:[A-Za-z][A-Za-z0-9+.-]*:)?//([^/?#]*)~', $value, $authority) !== 1) {
             return null;
@@ -953,6 +1032,11 @@ final readonly class HttpUri implements Stringable {
         return $parts[1] ?? null;
     }
 
+    /**
+     * Check that a raw port agrees with the native numeric port.
+     * Treat absent and empty fields as no numeric port, and compare nonempty
+     * decimal spellings without an integer cast that could overflow.
+     */
     private static function portMatches(#[\SensitiveParameter] ?string $rawPort, #[\SensitiveParameter] ?int $numericPort): bool {
         if ($rawPort === null || $rawPort === '') {
             return $numericPort === null;

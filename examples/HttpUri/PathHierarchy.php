@@ -7,6 +7,7 @@ use Notonza\PhpUriEx\UriPath;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 
+// Identify the current resource's lexical path hierarchy independently of its query.
 $section = UriPath::parse('/products');
 $current = HttpUri::parse('https://example.com/products/books/detail?view=full')->uriPath();
 
@@ -14,6 +15,7 @@ assert($section->isAncestorOf($current));
 assert(!$section->isParentOf($current));
 assert($current->isDescendantOf($section));
 assert($current->parent()?->value() === '/products/books');
+// Ancestry requires a segment boundary and excludes equality.
 assert(!$section->isAncestorOf('/products-old'));
 assert(!$section->isAncestorOf($section));
 

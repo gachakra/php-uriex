@@ -16,7 +16,7 @@ $path->decodedSegments(); // ['products', 'a/b', '', '']
 By default parse() preserves every raw slash. An explicit RepeatedPathSlashes::Collapse choice collapses repeated literal slash runs before validating the resulting component. It does not remove dots, decode escapes or reinterpret the input as a complete URI reference.
 
 ~~~php
-use Notonza\PhpUriEx\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
 use Notonza\PhpUriEx\UriPath;
 
 UriPath::parse('//a///b/')->value(); // '//a///b/'
@@ -44,6 +44,22 @@ isAbsolute() means a leading slash; isRelative() means a nonempty rootless path.
 
 segments() omits only the first slash of a rooted path, and preserves all other empty segments. It returns a zero-based list of raw strings. Reconstruct the exact raw value by joining segments with '/' and prepending '/' only for rooted form. decodedSegments() decodes each segment separately using rawurldecode(), preserving literal plus and decoding percent escapes exactly once. Decoded data may contain slashes, delimiters, NUL or non-UTF-8 bytes; it is not necessarily valid raw URI syntax. Neither getter normalizes dots or percent spelling. equals() compares exact raw values, not decoded or normalized equivalents.
 
+## Constructing from raw segments
+
+`UriPath::fromSegments(array $segments, bool $absolute = false)` constructs an exact raw path from a zero-based list of already encoded segment strings. The flag controls the single leading slash, not URI resolution. Raw percent spelling, literal dots and trailing or repeated slashes represented by empty segments are retained. Literal slashes inside a supplied segment are rejected; use a percent-encoded slash if it is data. No encoding or slash collapse is performed.
+
+~~~php
+use Notonza\PhpUriEx\UriPath;
+
+UriPath::fromSegments(['api', 'v2', 'users'])->value(); // 'api/v2/users'
+UriPath::fromSegments(['api', 'a%2Fb', ''], absolute: true)->value(); // '/api/a%2Fb/'
+UriPath::fromSegments([])->value(); // ''
+UriPath::fromSegments([''], absolute: true)->value(); // '/'
+UriPath::fromSegments(['', 'a'], absolute: true)->value(); // '//a'
+~~~
+
+A rooted zero-segment list is not representable: root has one empty segment. A non-rooted list starting with an empty segment is also not representable, because the result would instead be empty or rooted. Reject these cases, non-list arrays, non-string elements and invalid raw syntax rather than silently changing the requested structure. For every existing UriPath, `UriPath::fromSegments($path->segments(), $path->isAbsolute())` reconstructs its exact raw value. Data encoding and positional transformations remain separate decisions. See [ADR 0028](adr/0028-construct-components-from-raw-structures.md) and [PathTransformation.php](../examples/HttpUri/PathTransformation.php).
+
 ## Component versus completed URI
 
 ~~~php
@@ -54,11 +70,11 @@ $uri = HttpUri::parse('https://example.com/products/a%2Fb');
 $uri->path();              // '/products/a%2Fb' (string)
 $uri->uriPath()->value();   // '/products/a%2Fb'
 
-$uri->withPath(UriPath::parse('orders')->value())->value();
+$uri->withPath(UriPath::parse('orders'))->value();
 // 'https://example.com/orders'
 ~~~
 
-HttpUri::uriPath() extracts the current completed path, not original pre-policy input. No URI policies are transferred. Existing string accessors, replacement and builder signatures remain unchanged; pass value() explicitly when inserting a UriPath. A valid standalone path may be invalid in a particular reference context: for example, '//orders' without authority or a rootless first segment containing a colon. HttpUri's existing checked construction and receiver policies govern insertion. Invalid raw paths or incompatible URI roles throw InvalidArgumentException.
+HttpUri::uriPath() extracts the current completed path, not original pre-policy input. No URI policies are transferred. The scalar accessor remains unchanged. Pass a UriPath or a raw string to withPath() or HttpUriBuilder::path(); a UriPath contributes its current raw value. A valid standalone path may be invalid in a particular reference context: for example, '//orders' without authority or a rootless first segment containing a colon. HttpUri's existing checked construction and receiver policies govern insertion. Invalid raw paths or incompatible URI roles throw InvalidArgumentException.
 
 URI-shaped text can itself be valid raw path data. UriPath::parse() does not extract a path from a URI or reject valid path characters merely because they resemble a scheme or authority. For extraction, use HttpUri::parse()->uriPath() instead.
 
@@ -76,7 +92,7 @@ $path->isRelative(); // true
 HttpUri::parse($text)->uriPath()->value();
 // '/orders'
 
-HttpUri::parse('https://preview.example.com')->withPath($path->value())->value();
+HttpUri::parse('https://preview.example.com')->withPath($path)->value();
 // 'https://preview.example.com/https://example.com/orders'
 ~~~
 
@@ -158,9 +174,9 @@ UriPath provides the transformation; HttpUri determines when a maintained policy
 
 ~~~php
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\WhenRelativePathWithHost;
 use Notonza\PhpUriEx\UriPath;
-use Notonza\PhpUriEx\WhenRelativePathWithHost;
 
 $path = UriPath::parse('a//../b');
 $path->toAbsolute()->removeDotSegments()->collapseSlashes()->value(); // '/a/b'
@@ -169,7 +185,7 @@ $path->toAbsolute()->collapseSlashes()->removeDotSegments()->value(); // '/b'
 $uri = HttpUri::parse('https://example.com/old', WhenRelativePathWithHost::ToAbsoluteRemovingDots,
     RepeatedPathSlashes::Collapse);
 
-$uri->withPath($path->value())->value(); // 'https://example.com/a/b'
+$uri->withPath($path)->value(); // 'https://example.com/a/b'
 ~~~
 
 The order is deliberate; do not collapse empty segments before a dot operation that needs to interpret them. UriPath does not guarantee a valid enclosing URI or safe destination. See [ADR 0019](adr/0019-explicit-path-form-and-slash-transformations.md) and [PathForm.php](../examples/HttpUri/PathForm.php).

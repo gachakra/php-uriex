@@ -19,10 +19,12 @@ Start with the [project README](../README.md) and [executable examples](../examp
 
 ## Component value objects
 
-- [UriPath](uri-path.md): Raw path form, segment inspection and exact equality.
+- [UriPath](uri-path.md): Raw path form, segment inspection, transformation and construction.
+- [UriQuery](uri-query.md): Ordered raw fields, lookup, selection, transformation and construction.
 
 ## Development and design
 
+- [Namespace migration (v2.0.0)](namespace-migration.md)
 - [Local development](development/setup.md)
 - [Development roadmap](roadmap.md)
 - [Architecture decision records](adr/README.md)

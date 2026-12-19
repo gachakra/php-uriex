@@ -7,6 +7,7 @@ namespace Notonza\PhpUriEx;
 use InvalidArgumentException;
 use Notonza\PhpUriEx\Internal\HttpUriPolicies;
 use Notonza\PhpUriEx\Internal\RawComponents;
+use Notonza\PhpUriEx\Policy\HttpUriPolicy;
 
 /**
  * Mutable construction state for an immutable HttpUri.
@@ -15,7 +16,12 @@ use Notonza\PhpUriEx\Internal\RawComponents;
  */
 final class HttpUriBuilder {
 
-    /** @internal */
+    /**
+     * Initialize mutable construction state from raw candidates and effective policies.
+     * Use HttpUri::builder() or HttpUri::toBuilder() as the public entry points.
+     *
+     * @internal
+     */
     public function __construct(
         #[\SensitiveParameter] private RawComponents   $components,
         private HttpUriPolicies $effectivePolicies,
@@ -96,25 +102,25 @@ final class HttpUriBuilder {
     }
 
     /**
-     * Set the raw path; an empty string represents an empty path.
+     * Set the raw path from a string or UriPath; an empty value represents an empty path.
      *
      * Example:
-     * HttpUri::builder()->path('orders/')->build()->value(); // 'orders/'
+     * HttpUri::builder()->path(UriPath::parse('orders/'))->build()->value(); // 'orders/'
      */
-    public function path(#[\SensitiveParameter] string $path): self {
-        $this->components = $this->components->withComponents(['path' => $path]);
+    public function path(#[\SensitiveParameter] string|UriPath $path): self {
+        $this->components = $this->components->withComponents(['path' => $path instanceof UriPath ? $path->value() : $path]);
 
         return $this;
     }
 
     /**
-     * Set the raw query without its delimiter; null removes it, empty retains the delimiter.
+     * Set the raw query from a string or UriQuery without its delimiter; null removes it, empty retains the delimiter.
      *
      * Example:
-     * HttpUri::builder()->path('/orders')->query('')->build()->value(); // '/orders?'
+     * HttpUri::builder()->path('/orders')->query(UriQuery::parse(''))->build()->value(); // '/orders?'
      */
-    public function query(#[\SensitiveParameter] ?string $query): self {
-        $this->components = $this->components->withComponents(['query' => $query]);
+    public function query(#[\SensitiveParameter] string|UriQuery|null $query): self {
+        $this->components = $this->components->withComponents(['query' => $query instanceof UriQuery ? $query->value() : $query]);
 
         return $this;
     }
@@ -136,7 +142,7 @@ final class HttpUriBuilder {
      * The same builder is returned; unsupported or duplicate policy types are rejected immediately.
      *
      * Example:
-     * HttpUri::builder()->path('a//b')->withPolicies(RepeatedPathSlashes::Collapse)
+     * HttpUri::builder()->path('a//b')->withPolicies(\Notonza\PhpUriEx\Policy\RepeatedPathSlashes::Collapse)
      *     ->build()->value(); // 'a/b'
      *
      * @throws InvalidArgumentException If a policy type is unsupported or duplicated.
@@ -152,7 +158,7 @@ final class HttpUriBuilder {
      * A successful or failed build does not consume or modify this builder.
      *
      * Example:
-     * HttpUri::builder(WhenRelativePathWithHost::ToAbsoluteRemovingDots)
+     * HttpUri::builder(\Notonza\PhpUriEx\Policy\WhenRelativePathWithHost::ToAbsoluteRemovingDots)
      *     ->host('example.com')->path('a/../b')->build()->value(); // '//example.com/b'
      *
      * @throws InvalidArgumentException If the intended URI cannot form a valid HttpUri.
