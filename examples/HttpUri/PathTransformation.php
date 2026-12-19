@@ -29,3 +29,10 @@ assert(UriPath::parse('/b')->prepend('a')->value() === '/a/b');
 // Joining path data is not reference resolution.
 assert(UriPath::parse('/shop/items')->append('../orders')->value() === '/shop/items/../orders');
 assert(HttpUri::parse('https://example.com/shop/items')->resolve(HttpUri::parse('../orders'))->path() === '/orders');
+
+// Reconstruct a path from raw segments without joining away empty segments.
+$structured = UriPath::fromSegments(['api', 'v2', 'a%2Fb', ''], absolute: true);
+assert($structured->value() === '/api/v2/a%2Fb/');
+assert(UriPath::fromSegments($structured->segments(), $structured->isAbsolute())->equals($structured));
+assert(UriPath::fromSegments([])->value() === '');
+assert(UriPath::fromSegments([''], absolute: true)->value() === '/');

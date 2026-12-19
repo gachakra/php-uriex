@@ -56,7 +56,27 @@ UriQuery::parse('a=1&%61=2')->decodedPairs();
 // [['key' => 'a', 'value' => '1'], ['key' => 'a', 'value' => '2']]
 ~~~
 
-Both views leave the original raw string unchanged. Rejoining the raw inspected fields with ampersands and their original equals-sign presence reconstructs the exact raw query. This does not define a factory accepting arbitrary lists: a singleton empty valueless field would join to the empty raw string, which has no pairs under the current rule. Selection and append reject this unrepresentable result; arbitrary pair-list generation remains a separate decision.
+Both views leave the original raw string unchanged. Rejoining the raw inspected fields with ampersands and their original equals-sign presence reconstructs the exact raw query. A singleton empty valueless field would join to the empty raw string, which has no pairs under the current rule. Construction from pairs, selection and append reject this unrepresentable result.
+
+## Constructing from raw pairs
+
+`UriQuery::fromPairs(array $pairs)` accepts a zero-based ordered list of named arrays with exactly two entries, `key: string` and `value: string|null`. Array member order within a pair is immaterial. It preserves occurrence order, duplicate keys, null versus empty values, raw spelling and representable empty fields. It does not infer data types, encode inputs or handle associative query maps.
+
+~~~php
+use Notonza\PhpUriEx\UriQuery;
+
+$query = UriQuery::fromPairs([
+    ['key' => 'tag',   'value' => 'php'],
+    ['key' => 'tag',   'value' => 'uri'],
+    ['key' => 'flag',  'value' => null],
+    ['key' => 'empty', 'value' => ''],
+    ['key' => 'q',     'value' => 'a%2Fb+c'],
+]);
+$query->value(); // 'tag=php&tag=uri&flag&empty=&q=a%2Fb+c'
+UriQuery::fromPairs([])->value(); // ''
+~~~
+
+A key containing a literal ampersand or equals sign, or a value containing a literal ampersand, would introduce unrequested field structure and is rejected. Other raw syntax is validated as usual. A single empty-name valueless field is unrepresentable, but two such fields produce '&', and an empty name with an empty value produces '='. Non-list input, missing or extra pair members and non-string/non-null data are rejected rather than coerced. For every existing UriQuery, `UriQuery::fromPairs($query->pairs())` reconstructs its exact raw value. See [ADR 0028](adr/0028-construct-components-from-raw-structures.md) and [QueryTransformation.php](../examples/HttpUri/QueryTransformation.php).
 
 ## Key presence and value lookup
 

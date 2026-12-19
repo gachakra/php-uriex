@@ -52,6 +52,36 @@ final readonly class UriPath implements Stringable {
     }
 
     /**
+     * Construct a path from an ordered list of raw segments and its rootedness.
+     * Preserve empty segments, percent spelling and dots. No encoding or joining
+     * normalization is performed. The absolute flag denotes a literal leading slash.
+     *
+     * Example:
+     * UriPath::fromSegments(['api', 'a%2Fb', ''], absolute: true)->value(); // '/api/a%2Fb/'
+     * UriPath::fromSegments([''], absolute: true)->value(); // '/'
+     *
+     * @param list<string> $segments
+     * @throws InvalidArgumentException If the segments or requested form have no exact raw representation.
+     */
+    public static function fromSegments(#[\SensitiveParameter] array $segments, bool $absolute = false): self {
+        if (!array_is_list($segments)) {
+            throw new InvalidArgumentException('URI path segments must be a list.');
+        }
+
+        foreach ($segments as $segment) {
+            if (!is_string($segment) || str_contains($segment, '/')) {
+                throw new InvalidArgumentException('URI path segments must be raw strings without literal slashes.');
+            }
+        }
+
+        if (($absolute && $segments === []) || (!$absolute && ($segments[0] ?? null) === '')) {
+            throw new InvalidArgumentException('URI path segment list has no exact representation in the requested form.');
+        }
+
+        return self::parse(($absolute ? '/' : '') . implode('/', $segments));
+    }
+
+    /**
      * Validate raw path grammar in an isolated native URI authority context.
      * Temporarily root nonempty rootless input for validation only; ensure the
      * candidate remains a path, without introducing query or fragment fields.
