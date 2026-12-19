@@ -39,4 +39,4 @@ assert(!$encoded->hasDecodedKey('%61'));
 // URI-level absence differs from a present query with no fields.
 assert(HttpUri::parse('/products')->uriQuery() === null);
 assert(HttpUri::parse('/products?')->uriQuery()?->isEmpty() === true);
-assert($uri->withQuery(UriQuery::parse('flag=')->value())->value() === 'https://example.com/products?flag=');
+assert($uri->withQuery(UriQuery::parse('flag='))->value() === 'https://example.com/products?flag=');

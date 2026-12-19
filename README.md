@@ -163,13 +163,12 @@ $exportQuery = $filters
     ->append('format', 'csv')
     ->appendData('filename', 'books & journals.csv');
 
+$endpoint = HttpUri::parse('https://api.example.com');
+
 $export = $catalog
-    ->replaceFrom(
-        HttpUri::parse('https://api.example.com'),
-        Component::ORIGIN,
-    )
-    ->withPath($path->value())
-    ->withQuery($exportQuery->value())
+    ->replaceFrom($endpoint, Component::ORIGIN)
+    ->withPath($path)
+    ->withQuery($exportQuery)
     ->as(Composition::Origin_Path_Query);
 
 $export->value();
@@ -249,6 +248,7 @@ UriEx distinguishes inspection, composition, replacement, transformation, behavi
   - [UriPath](#uripath)
   - [UriQuery](#uriquery)
   - [Compose transformed components](#compose-transformed-components)
+  - [Build components from raw structures](#build-components-from-raw-structures)
 - [Behavioral policies](#behavioral-policies)
 - [Scope and security](#scope-and-security)
 - [Roadmap](#roadmap)
@@ -267,6 +267,8 @@ The library requires PHP `^8.5` with the URI extension (`ext-uri`).
 ```bash
 composer require notonza/php-uriex
 ```
+
+Upgrading from v1? In v2.0.0, supporting types move into `Component`, `Composition`, `Policy` and `Option` namespaces. The primary value objects and builder retain their existing names. See the [namespace migration guide](https://github.com/gachakra/php-uriex/blob/main/docs/namespace-migration.md).
 
 ### Local development from a Git checkout
 
@@ -295,7 +297,7 @@ See [Running examples in Docker](#running-examples-in-docker) for requirements a
 | Work with ordered query fields, duplicate keys or raw and decoded query data | `UriQuery` |
 | Assemble components incrementally before validating the completed URI | `HttpUri::builder()` |
 
-Extract path and query values from an existing `HttpUri`, or create them independently. Insert transformed component values explicitly when constructing another `HttpUri`.
+Extract path and query values from an existing `HttpUri`, or create them independently. Pass transformed component values directly to `withPath()`, `withQuery()` or the corresponding builder setters. Scalar inputs remain supported.
 
 ## HttpUri
 
@@ -428,7 +430,7 @@ $query = ($catalog->uriQuery() ?? UriQuery::parse(''))
     ->except(['page'], QueryKeyMatching::Decoded)
     ->append('page', '4');
 
-$catalog->withQuery($query->value())->value();
+$catalog->withQuery($query)->value();
 // 'https://library.example.com/catalog/books/?tag=php&%74ag=uri&includeArchived&page=4#results'
 ```
 
@@ -632,8 +634,8 @@ $query = ($uri->uriQuery() ?? UriQuery::parse(''))
     ->appendData('q', 'a&b c');
 
 $result = $uri
-    ->withPath($path->value())
-    ->withQuery($query->value());
+    ->withPath($path)
+    ->withQuery($query);
 
 $result->value();
 // 'https://example.com/api/products/a%2Fb?tag=php&tag=uri&flag&format=json&q=a%26b%20c#top'
@@ -642,6 +644,38 @@ $result->value();
 The original URI remains unchanged. Component operations preserve the raw information they do not intentionally change, and HttpUri validates the resulting reference under its maintained policies.
 
 `uriPath()` always returns a `UriPath`. `uriQuery()` returns `null` for an absent query; a present empty query returns an empty `UriQuery`. Removing every field is not the same as removing the query component. Use `withQuery(null)` to remove the component explicitly.
+
+### Build components from raw structures
+
+Construct path and query values independently from ordered raw structures, then compose them using the builder.
+
+```php
+use Notonza\PhpUriEx\HttpUri;
+use Notonza\PhpUriEx\UriPath;
+use Notonza\PhpUriEx\UriQuery;
+
+$path = UriPath::fromSegments(['api', 'v2', 'books'], absolute: true);
+
+$query = UriQuery::fromPairs([
+    ['key' => 'tag',  'value' => 'php'],
+    ['key' => 'tag',  'value' => 'uri'],
+    ['key' => 'flag', 'value' => null],
+]);
+
+$uri = HttpUri::builder()
+    ->scheme('https')
+    ->host('api.example.com')
+    ->path($path)
+    ->query($query)
+    ->build();
+
+$uri->value();
+// 'https://api.example.com/api/v2/books?tag=php&tag=uri&flag'
+```
+
+These factories accept raw URI data, not decoded application data, and do not encode it. Path rootedness is explicit. The query uses ordered pairs rather than an associative map, retaining duplicate keys and their order. A null value represents a field without an equals sign.
+
+See [UriPath](https://github.com/gachakra/php-uriex/blob/main/docs/uri-path.md), [UriQuery](https://github.com/gachakra/php-uriex/blob/main/docs/uri-query.md) and [QueryTransformation](https://github.com/gachakra/php-uriex/blob/main/examples/HttpUri/QueryTransformation.php).
 
 ## Behavioral policies
 

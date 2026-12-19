@@ -50,3 +50,15 @@ assert(UriQuery::fromPairs($query->pairs())->equals($query));
 assert(UriQuery::fromPairs([])->value() === '');
 assert(UriQuery::fromPairs([['key' => '', 'value' => '']])->value() === '=');
 assert($uri->withQuery(UriQuery::fromPairs([]))->value() === 'https://example.com/api/v2/a%2Fb?');
+
+// Compose a new API reference without converting component values to strings.
+$path = UriPath::fromSegments(['api', 'v2', 'books'], absolute: true);
+
+$uri = HttpUri::builder()
+    ->scheme('https')
+    ->host('api.example.com')
+    ->path($path)
+    ->query($query)
+    ->build();
+
+assert($uri->value() === 'https://api.example.com/api/v2/books?tag=php&tag=uri&flag');

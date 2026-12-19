@@ -34,8 +34,8 @@ $raw = UriPath::parse('a//../b');
 // Root and remove dot segments before collapsing slashes; the order matters.
 $explicit = $raw->toAbsolute()->removeDotSegments()->collapseSlashes();
 assert($explicit->value() === '/a/b');
-assert($base->withPath($explicit->value())->equalsIncludingPolicies($base->withPath($raw->value())));
-assert($base->withPath($raw->value())->value() === 'https://example.com/a/b?x=1');
+assert($base->withPath($explicit)->equalsIncludingPolicies($base->withPath($raw)));
+assert($base->withPath($raw)->value() === 'https://example.com/a/b?x=1');
 
 // Form conversion and dot removal do not resolve a reference against a base.
 assert(UriPath::parse('../orders')->toAbsolute()->value() === '/../orders');

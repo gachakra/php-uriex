@@ -22,7 +22,7 @@ assert($path->hasTrailingSlash());
 $relative = UriPath::parse('products/a%2Fb');
 
 assert($relative->isRelative());
-assert($uri->withPath($relative->value())->value() === 'https://example.com/products/a%2Fb?page=1');
+assert($uri->withPath($relative)->value() === 'https://example.com/products/a%2Fb?page=1');
 assert($relative->value() === 'products/a%2Fb');
 assert(UriPath::parse('')->segments() === []);
 assert(UriPath::parse('/')->segments() === ['']);

@@ -1,6 +1,6 @@
-# Namespace migration (next major version)
+# Namespace migration (v2.0.0)
 
-The next major version groups supporting types by responsibility. The primary entry points remain unchanged:
+Version 2.0.0 groups supporting types by responsibility. The primary entry points remain unchanged:
 
 - `Notonza\PhpUriEx\HttpUri`
 - `Notonza\PhpUriEx\HttpUriBuilder`
@@ -43,7 +43,7 @@ $uri->equalsWith(
 ); // true
 ```
 
-The short type names, case names, masks, method signatures apart from the relocated types, named arguments, and URI processing behavior remain the same. `Policy` contains the supported instance-scoped HTTP URI policy vocabulary (including the slash setting that can also be used at UriPath construction). `Option` holds operation-scoped choices; its members do not implement `HttpUriPolicy`.
+The namespace relocation itself preserves short type names, case names, masks, named arguments and URI processing behavior. `Policy` contains the supported instance-scoped HTTP URI policy vocabulary (including the slash setting that can also be used at UriPath construction). `Option` holds operation-scoped choices; its members do not implement `HttpUriPolicy`.
 
 ### Compatibility considerations
 

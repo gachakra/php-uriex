@@ -33,10 +33,12 @@ $exportQuery = $filters
     ->appendData('filename', 'books & journals.csv');
 
 // Replace the origin and both component values, then omit the fragment via composition.
+$endpoint = HttpUri::parse('https://api.example.com');
+
 $export = $catalog
-    ->replaceFrom(HttpUri::parse('https://api.example.com'), Component::ORIGIN)
-    ->withPath($path->value())
-    ->withQuery($exportQuery->value())
+    ->replaceFrom($endpoint, Component::ORIGIN)
+    ->withPath($path)
+    ->withQuery($exportQuery)
     ->as(Composition::Origin_Path_Query);
 
 assert($export->value()
@@ -51,6 +53,6 @@ $nextPage = $query
     ->except(['page'], QueryKeyMatching::Decoded)
     ->append('page', '4');
 
-assert($catalog->withQuery($nextPage->value())->value()
+assert($catalog->withQuery($nextPage)->value()
     === 'https://library.example.com/catalog/books/?tag=php&%74ag=uri&includeArchived&page=4#results');
 assert($catalog->value() === 'https://library.example.com/catalog/books/?tag=php&%74ag=uri&includeArchived&%70age=3#results');
