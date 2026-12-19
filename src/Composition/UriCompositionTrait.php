@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx\Traits;
+namespace Notonza\PhpUriEx\Composition;
 
 use BackedEnum;
 use LogicException;
@@ -47,7 +47,7 @@ trait UriCompositionTrait {
      *
      * Example:
      * HttpUriComposition::Path_Query->components();
-     * // [HttpUriComponent::Path, HttpUriComponent::Query]
+     * // [\Notonza\PhpUriEx\Component\HttpUriComponent::Path, \Notonza\PhpUriEx\Component\HttpUriComponent::Query]
      *
      * @return list<TComponent>
      * @throws LogicException If the vocabulary or backing mask is invalid.

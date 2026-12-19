@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\SchemeAndHostCase;
+use Notonza\PhpUriEx\Policy\SchemeAndHostCase;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 

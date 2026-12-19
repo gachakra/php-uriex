@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx;
+namespace Notonza\PhpUriEx\Component;
 
 /**
  * Common single-bit vocabulary of RFC 3986 components.
@@ -11,7 +11,7 @@ namespace Notonza\PhpUriEx;
  * and ALL selects every component.
  *
  * The examples below use:
- * $uri = HttpUri::parse('https://guest@example.com:08443/books/?lang=ja#reviews');
+ * $uri = \Notonza\PhpUriEx\HttpUri::parse('https://guest@example.com:08443/books/?lang=ja#reviews');
  */
 enum UriComponent: int {
     /**

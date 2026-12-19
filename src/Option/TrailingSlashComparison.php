@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx;
+namespace Notonza\PhpUriEx\Option;
 
 /**
  * Transient comparison condition for literal trailing path slashes.
@@ -15,8 +15,8 @@ enum TrailingSlashComparison {
      * Require the same raw path spelling, including trailing slashes.
      *
      * Example:
-     * $left  = HttpUri::parse('/books/');
-     * $right = HttpUri::parse('/books');
+     * $left  = \Notonza\PhpUriEx\HttpUri::parse('/books/');
+     * $right = \Notonza\PhpUriEx\HttpUri::parse('/books');
      * $left->equalsWith($right, TrailingSlashComparison::Exact); // false
      */
     case Exact;
@@ -25,8 +25,8 @@ enum TrailingSlashComparison {
      * Ignore literal trailing slash runs, but distinguish empty path from root.
      *
      * Example:
-     * $left  = HttpUri::parse('/books/');
-     * $right = HttpUri::parse('/books');
+     * $left  = \Notonza\PhpUriEx\HttpUri::parse('/books/');
+     * $right = \Notonza\PhpUriEx\HttpUri::parse('/books');
      * $left->equalsWith($right, TrailingSlashComparison::Ignore); // true
      */
     case Ignore;

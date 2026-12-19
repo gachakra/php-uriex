@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx;
+namespace Notonza\PhpUriEx\Option;
 
 /**
  * Key representation for an explicit query selection operation.
@@ -16,7 +16,7 @@ enum QueryKeyMatching {
      * Match raw keys exactly (default).
      *
      * Example:
-     * UriQuery::parse('a=1&%61=2')->only(['a'], QueryKeyMatching::Raw)->value();
+     * \Notonza\PhpUriEx\UriQuery::parse('a=1&%61=2')->only(['a'], QueryKeyMatching::Raw)->value();
      * // 'a=1'
      */
     case Raw;
@@ -25,7 +25,7 @@ enum QueryKeyMatching {
      * Match decoded keys while preserving the raw spelling of retained fields.
      *
      * Example:
-     * UriQuery::parse('a=1&%61=2')->only(['a'], QueryKeyMatching::Decoded)->value();
+     * \Notonza\PhpUriEx\UriQuery::parse('a=1&%61=2')->only(['a'], QueryKeyMatching::Decoded)->value();
      * // 'a=1&%61=2'
      */
     case Decoded;

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\QueryKeyMatching;
+use Notonza\PhpUriEx\Option\QueryKeyMatching;
 use Notonza\PhpUriEx\UriQuery;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';

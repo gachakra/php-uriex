@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx;
+namespace Notonza\PhpUriEx\Policy;
 
 /**
  * Behavior when an intended URI contains a nonempty host and a rootless path.
@@ -19,7 +19,7 @@ enum WhenRelativePathWithHost implements HttpUriPolicy {
      * Reject a nonempty rootless path candidate when a host is present.
      *
      * Example:
-     * HttpUri::builder(WhenRelativePathWithHost::Throw)
+     * \Notonza\PhpUriEx\HttpUri::builder(WhenRelativePathWithHost::Throw)
      *     ->host('example.com')->path('../books')->build();
      * // throws InvalidArgumentException
      */
@@ -29,7 +29,7 @@ enum WhenRelativePathWithHost implements HttpUriPolicy {
      * Root the path while preserving its literal dot segments (default).
      *
      * Example:
-     * HttpUri::builder(WhenRelativePathWithHost::ToAbsolutePreservingDots)
+     * \Notonza\PhpUriEx\HttpUri::builder(WhenRelativePathWithHost::ToAbsolutePreservingDots)
      *     ->host('example.com')->path('../books')->build()->value();
      * // '//example.com/../books'
      */
@@ -39,7 +39,7 @@ enum WhenRelativePathWithHost implements HttpUriPolicy {
      * Root the path and remove literal dot segments before slash collapse.
      *
      * Example:
-     * HttpUri::builder(WhenRelativePathWithHost::ToAbsoluteRemovingDots)
+     * \Notonza\PhpUriEx\HttpUri::builder(WhenRelativePathWithHost::ToAbsoluteRemovingDots)
      *     ->host('example.com')->path('../books')->build()->value();
      * // '//example.com/books'
      */

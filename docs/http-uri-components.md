@@ -43,8 +43,8 @@ isEmpty() identifies the empty reference only: '?', '#' and '/' are not empty re
 ## Selection and scoped equality
 
 ~~~php
+use Notonza\PhpUriEx\Component\HttpUriComponent;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComponent;
 
 $uri = HttpUri::parse('HTTPS://Example.COM:00443/Orders/?#top');
 
@@ -84,8 +84,8 @@ Explicit comparison conditions use the same selection contract; see [comparison 
 ## Named structural composition
 
 ~~~php
+use Notonza\PhpUriEx\Composition\HttpUriComposition;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComposition;
 
 $uri = HttpUri::parse('HTTPS://user@example.com:00443/Orders/?page=2#top');
 

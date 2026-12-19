@@ -92,7 +92,7 @@ See [ADR 0024](adr/0024-explicit-query-key-lookup.md).
 only() retains every field whose key matches any supplied selector; except() omits every such field. Both take an array of string selectors (array indexes are ignored), with optional QueryKeyMatching::Raw or QueryKeyMatching::Decoded. Raw matching is the default. A decoded match compares the stored key decoded once to the supplied already decoded selector, while the resulting fields always retain their exact raw spelling.
 
 ~~~php
-use Notonza\PhpUriEx\QueryKeyMatching;
+use Notonza\PhpUriEx\Option\QueryKeyMatching;
 use Notonza\PhpUriEx\UriQuery;
 
 $query = UriQuery::parse('a=1&%61=%2F&flag');

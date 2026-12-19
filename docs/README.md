@@ -23,6 +23,7 @@ Start with the [project README](../README.md) and [executable examples](../examp
 
 ## Development and design
 
+- [Namespace migration (next major version)](namespace-migration.md)
 - [Local development](development/setup.md)
 - [Development roadmap](roadmap.md)
 - [Architecture decision records](adr/README.md)

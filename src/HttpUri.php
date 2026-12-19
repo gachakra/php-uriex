@@ -5,8 +5,16 @@ declare(strict_types=1);
 namespace Notonza\PhpUriEx;
 
 use InvalidArgumentException;
+use Notonza\PhpUriEx\Component\HttpUriComponent;
+use Notonza\PhpUriEx\Composition\HttpUriComposition;
 use Notonza\PhpUriEx\Internal\HttpUriPolicies;
 use Notonza\PhpUriEx\Internal\RawComponents;
+use Notonza\PhpUriEx\Option\TrailingSlashComparison;
+use Notonza\PhpUriEx\Option\UriSlash;
+use Notonza\PhpUriEx\Policy\HttpUriPolicy;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\SchemeAndHostCase;
+use Notonza\PhpUriEx\Policy\WhenRelativePathWithHost;
 use Stringable;
 use Uri\Rfc3986\Uri;
 

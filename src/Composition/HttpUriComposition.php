@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx;
+namespace Notonza\PhpUriEx\Composition;
 
-use Notonza\PhpUriEx\Traits\UriCompositionTrait;
+use Notonza\PhpUriEx\Component\HttpUriComponent;
 
 /**
  * Named structural projections of an HTTP URI's current components.
- * HttpUri::as() retains only the selected components and validates the result;
+ * \Notonza\PhpUriEx\HttpUri::as() retains only the selected components and validates the result;
  * a composition neither synthesizes missing components nor repairs the projection.
  *
  * The examples below use:
- * $uri = HttpUri::parse('https://guest@example.com:08443/books/?lang=ja#reviews');
+ * $uri = \Notonza\PhpUriEx\HttpUri::parse('https://guest@example.com:08443/books/?lang=ja#reviews');
  *
  * @implements UriComposition<HttpUriComponent>
  */

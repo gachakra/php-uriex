@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx;
+namespace Notonza\PhpUriEx\Component;
 
 /**
  * HTTP-specific component vocabulary using the common RFC 3986 bit positions.
@@ -10,7 +10,7 @@ namespace Notonza\PhpUriEx;
  * origin equivalence. AUTHORITY selects user info, host and port.
  *
  * The examples below use:
- * $uri = HttpUri::parse('https://guest@example.com:08443/books/?lang=ja#reviews');
+ * $uri = \Notonza\PhpUriEx\HttpUri::parse('https://guest@example.com:08443/books/?lang=ja#reviews');
  */
 enum HttpUriComponent: int {
     /**

@@ -6,9 +6,9 @@ namespace Tests;
 
 use InvalidArgumentException;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\WhenRelativePathWithHost;
 use Notonza\PhpUriEx\UriPath;
-use Notonza\PhpUriEx\WhenRelativePathWithHost;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use Notonza\PhpUriEx\Component\HttpUriComponent as Component;
+use Notonza\PhpUriEx\Composition\HttpUriComposition as Composition;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComponent as Component;
-use Notonza\PhpUriEx\HttpUriComposition as Composition;
-use Notonza\PhpUriEx\QueryKeyMatching;
+use Notonza\PhpUriEx\Option\QueryKeyMatching;
 use Notonza\PhpUriEx\UriQuery;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
