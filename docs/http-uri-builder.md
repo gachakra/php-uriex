@@ -26,9 +26,25 @@ assert($builder->build()->value() === 'https://example.com:00443/a//../b?');
 assert($uri->value() === 'https://example.com:00443/a/b?');
 ```
 
-The component setters mutate and return the same builder. They accept raw values, using null to remove optional fields and an empty string for an empty path or present empty optional field where valid. port(?int) chooses decimal spelling; rawPort(?string) preserves raw spelling. URI syntax and cross-component structure are validated only at build(). Invalid intermediate state can be corrected before building. Policy types and duplicates are checked when supplied, but conversions are deferred.
+The component setters mutate and return the same builder. The path and query setters also accept UriPath and UriQuery respectively, projecting their current raw values into the candidate state. They accept raw values, using null to remove optional fields and an empty string for an empty path or present empty optional field where valid. port(?int) chooses decimal spelling; rawPort(?string) preserves raw spelling. URI syntax and cross-component structure are validated only at build(). Invalid intermediate state can be corrected before building. Policy types and duplicates are checked when supplied, but conversions are deferred.
 
 A build invokes the same checked component construction path as ordinary replacement: validate intended roles, apply conditional rooting and literal dot removal where applicable, apply maintained policies, and revalidate changed final roles. No implicit deletion or repair of unrelated components is performed. A failed build throws InvalidArgumentException and leaves the builder unchanged. A successful build also leaves the stored candidates unchanged; each result is an immutable snapshot. Previously collapsed completed values cannot recover the information that was already lost before toBuilder().
+
+For example, component objects can be supplied without an explicit value() call:
+
+```php
+use Notonza\PhpUriEx\UriPath;
+use Notonza\PhpUriEx\UriQuery;
+
+$uri = HttpUri::builder()
+    ->path(UriPath::parse('/orders'))
+    ->query(UriQuery::parse('flag'))
+    ->build();
+
+assert($uri->value() === '/orders?flag');
+```
+
+A standalone path can still be invalid in the enclosing URI role. The builder stores raw candidates and checks that role only at build(), just as with scalar input.
 
 ## Derivation and branching
 

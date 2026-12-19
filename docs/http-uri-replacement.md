@@ -19,6 +19,18 @@ assert($uri->replace(HttpUriComponent::Path, '/products')->path() === '/products
 
 The withScheme, withUserInfo, withHost, withPort, withRawPort, withPath, withQuery and withFragment methods replace one field. The generic replace method uses the same raw string contract as component(), including raw port spelling. Null removes an optional component; Path requires a string. Delimiters are not included in the inputs. Numeric port replacement does not impose a network-port range beyond the existing native parsing and fidelity boundary. PHP's ordinary scalar argument coercion rules apply to typed entry points.
 
+withPath() accepts a raw string or UriPath; withQuery() accepts a raw string, UriQuery or null. A component object contributes its exact current raw value, not a normalized representation or a policy. The ordinary checked replacement boundary still validates URI roles and applies receiver policies. The generic replace() and transform() contracts remain scalar.
+
+```php
+$path  = $uri->uriPath()->appendSegment('42');
+$query = $uri->uriQuery()?->append('format', 'json');
+
+$updated = $uri->withPath($path)->withQuery($query);
+assert($updated->value() === 'https://example.com:00443/orders/42?old&format=json#top');
+```
+
+See [ADR 0027](adr/0027-accept-component-value-objects-in-http-uri-construction.md).
+
 ## Atomic donor replacement
 
 ```php

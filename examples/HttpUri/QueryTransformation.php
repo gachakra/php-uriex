@@ -17,11 +17,11 @@ assert($query->only(['tag', 'flag'])->value() === 'tag=php&tag=uri&flag');
 
 // Append raw values when already encoded; appendData encodes application data.
 $updated = $query->except(['page'])->append('format', 'json')->appendData('q', 'a&b c');
-assert($uri->withQuery($updated->value())->value() === 'https://example.com/products?tag=php&tag=uri&flag&format=json&q=a%26b%20c#top');
+assert($uri->withQuery($updated)->value() === 'https://example.com/products?tag=php&tag=uri&flag&format=json&q=a%26b%20c#top');
 
 // Combine independent path and query transformations in one immutable URI update.
 $path   = $uri->uriPath()->prepend('api')->appendSegment('a/b');
-$result = $uri->withPath($path->value())->withQuery($updated->value());
+$result = $uri->withPath($path)->withQuery($updated);
 assert($result->value() === 'https://example.com/api/products/a%2Fb?tag=php&tag=uri&flag&format=json&q=a%26b%20c#top');
 assert($uri->value() === 'https://example.com/products?tag=php&page=2&tag=uri&flag#top');
 
