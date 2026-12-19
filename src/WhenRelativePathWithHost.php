@@ -15,7 +15,33 @@ namespace Notonza\PhpUriEx;
  * This policy does not resolve a reference against a base URI.
  */
 enum WhenRelativePathWithHost implements HttpUriPolicy {
+    /**
+     * Reject a nonempty rootless path candidate when a host is present.
+     *
+     * Example:
+     * HttpUri::builder(WhenRelativePathWithHost::Throw)
+     *     ->host('example.com')->path('../books')->build();
+     * // throws InvalidArgumentException
+     */
     case Throw;
+
+    /**
+     * Root the path while preserving its literal dot segments (default).
+     *
+     * Example:
+     * HttpUri::builder(WhenRelativePathWithHost::ToAbsolutePreservingDots)
+     *     ->host('example.com')->path('../books')->build()->value();
+     * // '//example.com/../books'
+     */
     case ToAbsolutePreservingDots;
+
+    /**
+     * Root the path and remove literal dot segments before slash collapse.
+     *
+     * Example:
+     * HttpUri::builder(WhenRelativePathWithHost::ToAbsoluteRemovingDots)
+     *     ->host('example.com')->path('../books')->build()->value();
+     * // '//example.com/books'
+     */
     case ToAbsoluteRemovingDots;
 }

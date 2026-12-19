@@ -11,6 +11,23 @@ namespace Notonza\PhpUriEx;
  * a rooted path. It does not normalize interior slashes or other components.
  */
 enum TrailingSlashComparison {
+    /**
+     * Require the same raw path spelling, including trailing slashes.
+     *
+     * Example:
+     * $left  = HttpUri::parse('/books/');
+     * $right = HttpUri::parse('/books');
+     * $left->equalsWith($right, TrailingSlashComparison::Exact); // false
+     */
     case Exact;
+
+    /**
+     * Ignore literal trailing slash runs, but distinguish empty path from root.
+     *
+     * Example:
+     * $left  = HttpUri::parse('/books/');
+     * $right = HttpUri::parse('/books');
+     * $left->equalsWith($right, TrailingSlashComparison::Ignore); // true
+     */
     case Ignore;
 }

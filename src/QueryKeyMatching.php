@@ -12,6 +12,21 @@ namespace Notonza\PhpUriEx;
  * percent-decoded key with the supplied decoded key; '+' remains a literal plus.
  */
 enum QueryKeyMatching {
+    /**
+     * Match raw keys exactly (default).
+     *
+     * Example:
+     * UriQuery::parse('a=1&%61=2')->only(['a'], QueryKeyMatching::Raw)->value();
+     * // 'a=1'
+     */
     case Raw;
+
+    /**
+     * Match decoded keys while preserving the raw spelling of retained fields.
+     *
+     * Example:
+     * UriQuery::parse('a=1&%61=2')->only(['a'], QueryKeyMatching::Decoded)->value();
+     * // 'a=1&%61=2'
+     */
     case Decoded;
 }

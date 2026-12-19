@@ -12,6 +12,21 @@ namespace Notonza\PhpUriEx;
  * of literal slashes with one slash; percent-encoded slashes are unaffected.
  */
 enum RepeatedPathSlashes implements HttpUriPolicy {
+    /**
+     * Keep literal slash runs as supplied (default).
+     *
+     * Example:
+     * HttpUri::parse('https://example.com/a//b', RepeatedPathSlashes::Preserve)->value();
+     * // 'https://example.com/a//b'
+     */
     case Preserve;
+
+    /**
+     * Collapse literal slash runs without decoding encoded slashes.
+     *
+     * Example:
+     * HttpUri::parse('https://example.com/a//b%2Fc', RepeatedPathSlashes::Collapse)->value();
+     * // 'https://example.com/a/b%2Fc'
+     */
     case Collapse;
 }
