@@ -31,6 +31,7 @@ Records describe architectural decisions and their rationale. Accepted decisions
 | [0025](0025-query-field-selection-and-append.md) | Query field selection and append | Accepted (initial transformation contract) |
 | [0026](0026-organize-uri-types-by-responsibility.md) | Organize URI types by responsibility | Accepted for the next major version |
 | [0027](0027-accept-component-value-objects-in-http-uri-construction.md) | Accept component value objects in HTTP URI construction | Accepted |
+| [0028](0028-construct-components-from-raw-structures.md) | Construct components from raw structures | Accepted (initial raw structure contract) |
 
 ADRs 0001 and 0002 retain their original decisions and proposals, with follow-up sections dated 2026-12-06 and 2026-12-09 recording the adopted component, selection, scoped equality and closed composition contracts. ADR 0003 retains its original proposal and records the accepted native-backed representation and runtime evidence in a follow-up dated 2026-12-09. ADRs 0004–0006 retain their earlier proposals and have dated follow-ups identifying superseded decisions. ADR 0007 records the policy direction and the accepted initial v1 contract in a follow-up dated 2026-12-09. ADR 0008 records the encoding direction. ADR 0009 records prospective path and query operations grounded in application use cases. The later records refine the design direction; unresolved alternatives and illustrative APIs are not implemented specifications.
 

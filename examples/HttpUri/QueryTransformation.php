@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Notonza\PhpUriEx\HttpUri;
 use Notonza\PhpUriEx\Option\QueryKeyMatching;
+use Notonza\PhpUriEx\UriPath;
 use Notonza\PhpUriEx\UriQuery;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
@@ -34,3 +35,18 @@ assert($encoded->except(['a'], QueryKeyMatching::Decoded)->value() === 'flag');
 // Preserve existing empty fields when appending a new field.
 assert(UriQuery::parse('a&')->append('b', '2')->value() === 'a&&b=2');
 assert(UriQuery::parse('a')->append('')->value() === 'a&');
+
+// Assemble independent components from ordered raw structures.
+$path  = UriPath::fromSegments(['api', 'v2', 'a%2Fb'], absolute: true);
+$query = UriQuery::fromPairs([
+    ['key' => 'tag',  'value' => 'php'],
+    ['key' => 'tag',  'value' => 'uri'],
+    ['key' => 'flag', 'value' => null],
+]);
+
+$uri = HttpUri::builder()->scheme('https')->host('example.com')->path($path)->query($query)->build();
+assert($uri->value() === 'https://example.com/api/v2/a%2Fb?tag=php&tag=uri&flag');
+assert(UriQuery::fromPairs($query->pairs())->equals($query));
+assert(UriQuery::fromPairs([])->value() === '');
+assert(UriQuery::fromPairs([['key' => '', 'value' => '']])->value() === '=');
+assert($uri->withQuery(UriQuery::fromPairs([]))->value() === 'https://example.com/api/v2/a%2Fb?');
