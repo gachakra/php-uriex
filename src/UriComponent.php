@@ -6,7 +6,9 @@ namespace Notonza\PhpUriEx;
 
 /**
  * Common single-bit vocabulary of RFC 3986 components.
- * Composite constants denote selections, not additional components.
+ * Composite constants denote selections, not additional components:
+ * NONE selects nothing, AUTHORITY selects user info, host and port,
+ * and ALL selects every component.
  */
 enum UriComponent: int {
     case Scheme   = 0b0000001;

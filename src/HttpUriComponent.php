@@ -6,7 +6,8 @@ namespace Notonza\PhpUriEx;
 
 /**
  * HTTP-specific component vocabulary using the common RFC 3986 bit positions.
- * ORIGIN selects scheme, host and raw port; it is not HTTP origin equivalence.
+ * ORIGIN selects scheme, host and raw port (not user info); it is not HTTP
+ * origin equivalence. AUTHORITY selects user info, host and port.
  */
 enum HttpUriComponent: int {
     case Scheme   = UriComponent::Scheme->value;

@@ -8,6 +8,8 @@ use Notonza\PhpUriEx\Traits\UriCompositionTrait;
 
 /**
  * Named structural projections of an HTTP URI's current components.
+ * HttpUri::as() retains only the selected components and validates the result;
+ * a composition neither synthesizes missing components nor repairs the projection.
  *
  * @implements UriComposition<HttpUriComponent>
  */
@@ -32,7 +34,11 @@ enum HttpUriComposition: int implements UriComposition {
     case WithoutQuery         = HttpUriComponent::ALL & ~HttpUriComponent::Query->value;
     case WithoutFragment      = HttpUriComponent::ALL & ~HttpUriComponent::Fragment->value;
 
-    /** @return list<HttpUriComponent> */
+    /**
+     * Supply the HTTP component vocabulary in its declaration order for mask expansion.
+     *
+     * @return list<HttpUriComponent>
+     */
     protected static function componentCases(): array {
         return HttpUriComponent::cases();
     }

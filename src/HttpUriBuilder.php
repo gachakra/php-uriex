@@ -15,7 +15,12 @@ use Notonza\PhpUriEx\Internal\RawComponents;
  */
 final class HttpUriBuilder {
 
-    /** @internal */
+    /**
+     * Initialize mutable construction state from raw candidates and effective policies.
+     * Use HttpUri::builder() or HttpUri::toBuilder() as the public entry points.
+     *
+     * @internal
+     */
     public function __construct(
         #[\SensitiveParameter] private RawComponents   $components,
         private HttpUriPolicies $effectivePolicies,
