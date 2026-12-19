@@ -49,6 +49,8 @@ segments() omits only the first slash of a rooted path, and preserves all other 
 `UriPath::fromSegments(array $segments, bool $absolute = false)` constructs an exact raw path from a zero-based list of already encoded segment strings. The flag controls the single leading slash, not URI resolution. Raw percent spelling, literal dots and trailing or repeated slashes represented by empty segments are retained. Literal slashes inside a supplied segment are rejected; use a percent-encoded slash if it is data. No encoding or slash collapse is performed.
 
 ~~~php
+use Notonza\PhpUriEx\UriPath;
+
 UriPath::fromSegments(['api', 'v2', 'users'])->value(); // 'api/v2/users'
 UriPath::fromSegments(['api', 'a%2Fb', ''], absolute: true)->value(); // '/api/a%2Fb/'
 UriPath::fromSegments([])->value(); // ''

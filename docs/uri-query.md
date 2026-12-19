@@ -63,6 +63,8 @@ Both views leave the original raw string unchanged. Rejoining the raw inspected 
 `UriQuery::fromPairs(array $pairs)` accepts a zero-based ordered list of named arrays with exactly two entries, `key: string` and `value: string|null`. Array member order within a pair is immaterial. It preserves occurrence order, duplicate keys, null versus empty values, raw spelling and representable empty fields. It does not infer data types, encode inputs or handle associative query maps.
 
 ~~~php
+use Notonza\PhpUriEx\UriQuery;
+
 $query = UriQuery::fromPairs([
     ['key' => 'tag',   'value' => 'php'],
     ['key' => 'tag',   'value' => 'uri'],
