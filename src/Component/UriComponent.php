@@ -11,7 +11,7 @@ namespace Notonza\PhpUriEx\Component;
  * and ALL selects every component.
  *
  * The examples below use:
- * $uri = HttpUri::parse('https://guest@example.com:08443/books/?lang=ja#reviews');
+ * $uri = \Notonza\PhpUriEx\HttpUri::parse('https://guest@example.com:08443/books/?lang=ja#reviews');
  */
 enum UriComponent: int {
     /**

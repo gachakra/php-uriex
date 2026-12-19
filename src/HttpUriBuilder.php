@@ -142,7 +142,7 @@ final class HttpUriBuilder {
      * The same builder is returned; unsupported or duplicate policy types are rejected immediately.
      *
      * Example:
-     * HttpUri::builder()->path('a//b')->withPolicies(RepeatedPathSlashes::Collapse)
+     * HttpUri::builder()->path('a//b')->withPolicies(\Notonza\PhpUriEx\Policy\RepeatedPathSlashes::Collapse)
      *     ->build()->value(); // 'a/b'
      *
      * @throws InvalidArgumentException If a policy type is unsupported or duplicated.
@@ -158,7 +158,7 @@ final class HttpUriBuilder {
      * A successful or failed build does not consume or modify this builder.
      *
      * Example:
-     * HttpUri::builder(WhenRelativePathWithHost::ToAbsoluteRemovingDots)
+     * HttpUri::builder(\Notonza\PhpUriEx\Policy\WhenRelativePathWithHost::ToAbsoluteRemovingDots)
      *     ->host('example.com')->path('a/../b')->build()->value(); // '//example.com/b'
      *
      * @throws InvalidArgumentException If the intended URI cannot form a valid HttpUri.
