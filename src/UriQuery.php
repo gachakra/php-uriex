@@ -37,6 +37,41 @@ final readonly class UriQuery implements Stringable {
     }
 
     /**
+     * Construct a query from an ordered list of raw named-array fields.
+     * Preserve duplicates and raw spelling; null omits the equals sign.
+     * No percent encoding, scalar inference or form decoding is performed.
+     *
+     * Example:
+     * UriQuery::fromPairs([
+     *     ['key' => 'tag', 'value' => 'php'],
+     *     ['key' => 'tag', 'value' => 'uri'],
+     *     ['key' => 'flag', 'value' => null],
+     * ])->value(); // 'tag=php&tag=uri&flag'
+     *
+     * @param list<array{key: string, value: ?string}> $pairs
+     * @throws InvalidArgumentException If the fields are invalid or have no exact raw representation.
+     */
+    public static function fromPairs(#[\SensitiveParameter] array $pairs): self {
+        if (!array_is_list($pairs)) {
+            throw new InvalidArgumentException('URI query pairs must be a list.');
+        }
+
+        $fields = [];
+
+        foreach ($pairs as $pair) {
+            if (!is_array($pair) || count($pair) !== 2 || !is_string($pair['key'] ?? null)
+                || !array_key_exists('value', $pair)
+                || ($pair['value'] !== null && !is_string($pair['value']))) {
+                throw new InvalidArgumentException('URI query pairs must contain a string key and a string or null value.');
+            }
+
+            $fields[] = self::rawField($pair['key'], $pair['value']);
+        }
+
+        return self::parse(self::joinFields($fields));
+    }
+
+    /**
      * Validate raw query grammar in an isolated native URI query context.
      * Require exact raw query preservation and no introduced fragment.
      *
@@ -239,10 +274,6 @@ final readonly class UriQuery implements Stringable {
      * @throws InvalidArgumentException If the field is invalid or cannot be represented.
      */
     public function append(#[\SensitiveParameter] string $key, #[\SensitiveParameter] ?string $value = null): self {
-        if (str_contains($key, '&') || str_contains($key, '=') || ($value !== null && str_contains($value, '&'))) {
-            throw new InvalidArgumentException('Raw query field contains a structural separator.');
-        }
-
         $fields   = $this->isEmpty() ? [] : explode('&', $this->query);
         $fields[] = self::rawField($key, $value);
 
@@ -265,9 +296,16 @@ final readonly class UriQuery implements Stringable {
 
     /**
      * Render one raw field, adding an equals sign exactly when a value is present.
-     * The caller is responsible for field syntax validation and representability.
+     * Reject literal separators that would change the requested field structure.
+     * The caller is responsible for validating the completed query.
+     *
+     * @throws InvalidArgumentException If raw field data introduces a structural separator.
      */
     private static function rawField(#[\SensitiveParameter] string $key, #[\SensitiveParameter] ?string $value): string {
+        if (str_contains($key, '&') || str_contains($key, '=') || ($value !== null && str_contains($value, '&'))) {
+            throw new InvalidArgumentException('Raw query field contains a structural separator.');
+        }
+
         return $key . ($value === null ? '' : '=' . $value);
     }
 
@@ -280,13 +318,23 @@ final readonly class UriQuery implements Stringable {
      * @throws InvalidArgumentException If the field list has no valid raw representation.
      */
     private function withFields(#[\SensitiveParameter] array $fields): self {
+        $raw = self::joinFields($fields);
+
+        return $raw === $this->query ? $this : self::parse($raw);
+    }
+
+    /**
+     * Join ordered raw fields without losing the singleton empty-field distinction.
+     *
+     * @param list<string> $fields
+     * @throws InvalidArgumentException If a singleton empty valueless field is unrepresentable.
+     */
+    private static function joinFields(#[\SensitiveParameter] array $fields): string {
         if ($fields === ['']) {
             throw new InvalidArgumentException('A single empty valueless query field has no raw representation.');
         }
 
-        $raw = implode('&', $fields);
-
-        return $raw === $this->query ? $this : self::parse($raw);
+        return implode('&', $fields);
     }
 
     /**

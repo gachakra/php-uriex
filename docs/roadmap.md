@@ -43,11 +43,13 @@ Further positional and matching-based operations are not prerequisites for intro
 - Exact raw and explicitly decoded key presence and ordered all-occurrence value lookup: [ADR 0024](adr/0024-explicit-query-key-lookup.md).
 - Raw-preserving key selection (raw or decoded matching), raw field append and explicit byte-data append: [ADR 0025](adr/0025-query-field-selection-and-append.md).
 
-See the [UriQuery guide](uri-query.md) for the foundation contracts. The view preserves duplicates, raw spelling, empty fields and valueless versus empty values without imposing an associative-map or HTML form interpretation. Selection and single-field append reject the unrepresentable singleton empty valueless result. Batch generation, replacement and conflict-handling operations remain separate design decisions.
+See the [UriQuery guide](uri-query.md) for the foundation contracts. The view preserves duplicates, raw spelling, empty fields and valueless versus empty values without imposing an associative-map or HTML form interpretation. Selection and single-field append reject the unrepresentable singleton empty valueless result. Structured raw generation is introduced in the next increment; typed data generation, replacement and conflict-handling operations remain separate design decisions.
 
 ## Next increment: component input
 
 Dedicated HttpUri and builder path/query setters accept their corresponding component values as well as scalar input under [ADR 0027](adr/0027-accept-component-value-objects-in-http-uri-construction.md). This is implemented in the proposed next increment and is not yet released; the generic scalar replacement and transformation contracts are unchanged.
+
+Raw structural factories construct path and query values from ordered raw segments with explicit rootedness and ordered named-array pairs respectively, rejecting unrepresentable structures under [ADR 0028](adr/0028-construct-components-from-raw-structures.md). Byte-data generation and typed conventions remain separate.
 
 ## Further component operations — proposed or deferred
 
