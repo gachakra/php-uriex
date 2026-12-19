@@ -497,30 +497,30 @@ final readonly class HttpUri implements Stringable {
     }
 
     /**
-     * Replace the raw path using the receiver's policies.
+     * Replace the raw path from a string or UriPath using the receiver's policies.
      * Empty and already rooted paths do not trigger relative-path conversion.
      *
      * Example:
      * HttpUri::parse('//example.com', WhenRelativePathWithHost::ToAbsoluteRemovingDots)
-     *     ->withPath('../Orders')->value(); // '//example.com/Orders'
+     *     ->withPath(UriPath::parse('../Orders'))->value(); // '//example.com/Orders'
      *
      * @throws InvalidArgumentException If the candidate path or resulting URI is invalid.
      */
-    public function withPath(#[\SensitiveParameter] string $path): self {
-        return $this->replace(HttpUriComponent::Path, $path);
+    public function withPath(#[\SensitiveParameter] string|UriPath $path): self {
+        return $this->replace(HttpUriComponent::Path, $path instanceof UriPath ? $path->value() : $path);
     }
 
     /**
-     * Replace the raw query; null removes it and an empty string retains the delimiter.
+     * Replace the raw query from a string or UriQuery; null removes it and an empty value retains the delimiter.
      * The receiver's policies apply; other raw components are retained subject to those policies.
      *
      * Example:
-     * HttpUri::parse('/orders')->withQuery('')->value(); // '/orders?'
+     * HttpUri::parse('/orders')->withQuery(UriQuery::parse(''))->value(); // '/orders?'
      *
      * @throws InvalidArgumentException If the candidate or resulting URI is invalid.
      */
-    public function withQuery(#[\SensitiveParameter] ?string $query): self {
-        return $this->replace(HttpUriComponent::Query, $query);
+    public function withQuery(#[\SensitiveParameter] string|UriQuery|null $query): self {
+        return $this->replace(HttpUriComponent::Query, $query instanceof UriQuery ? $query->value() : $query);
     }
 
     /**

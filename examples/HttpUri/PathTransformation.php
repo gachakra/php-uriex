@@ -14,7 +14,7 @@ $path = $uri->uriPath()->prepend('api')->appendSegment('a/b');
 assert($path->value() === '/api/products/a%2Fb');
 assert($path->decodedSegments() === ['api', 'products', 'a/b']);
 // Reinsert the resulting raw path without changing the original URI.
-assert($uri->withPath($path->value())->value() === 'https://example.com/api/products/a%2Fb?sort=name#top');
+assert($uri->withPath($path)->value() === 'https://example.com/api/products/a%2Fb?sort=name#top');
 assert($uri->value() === 'https://example.com/products/?sort=name#top');
 
 // Raw joins share the boundary slash; segment insertion always encodes data.

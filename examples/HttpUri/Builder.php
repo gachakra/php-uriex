@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Notonza\PhpUriEx\HttpUri;
 use Notonza\PhpUriEx\Policy\SchemeAndHostCase;
+use Notonza\PhpUriEx\UriPath;
+use Notonza\PhpUriEx\UriQuery;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 
@@ -11,11 +13,11 @@ require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 $service = HttpUri::builder(SchemeAndHostCase::LowerCase)
     ->scheme('HTTPS')
     ->host('LIBRARY.EXAMPLE.COM')
-    ->path('/v2/books');
+    ->path(UriPath::parse('/v2/books'));
 
 // Branch the mutable builder before assigning independent page parameters.
 $firstPage = $service->clone()
-    ->query('page=1')
+    ->query(UriQuery::parse('page=1'))
     ->build();
 
 $secondPage = $service->clone()
