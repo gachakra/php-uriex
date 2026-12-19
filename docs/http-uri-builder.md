@@ -6,9 +6,9 @@ A mutable HttpUriBuilder represents construction state, not a completed URI. Use
 
 ```php
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\RepeatedPathSlashes;
-use Notonza\PhpUriEx\SchemeAndHostCase;
-use Notonza\PhpUriEx\WhenRelativePathWithHost;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\SchemeAndHostCase;
+use Notonza\PhpUriEx\Policy\WhenRelativePathWithHost;
 
 $builder = HttpUri::builder(
     WhenRelativePathWithHost::ToAbsoluteRemovingDots,

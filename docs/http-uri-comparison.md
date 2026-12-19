@@ -5,9 +5,9 @@ Exact raw equality remains the default. `equals()`, `equalsOnly()`, `equalsExcep
 ## Trailing slash comparison
 
 ~~~php
+use Notonza\PhpUriEx\Component\HttpUriComponent;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComponent;
-use Notonza\PhpUriEx\TrailingSlashComparison;
+use Notonza\PhpUriEx\Option\TrailingSlashComparison;
 
 $a = HttpUri::parse('https://example.com/orders?page=1');
 $b = HttpUri::parse('https://example.com/orders/?page=2');

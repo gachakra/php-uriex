@@ -16,7 +16,7 @@ $path->decodedSegments(); // ['products', 'a/b', '', '']
 By default parse() preserves every raw slash. An explicit RepeatedPathSlashes::Collapse choice collapses repeated literal slash runs before validating the resulting component. It does not remove dots, decode escapes or reinterpret the input as a complete URI reference.
 
 ~~~php
-use Notonza\PhpUriEx\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
 use Notonza\PhpUriEx\UriPath;
 
 UriPath::parse('//a///b/')->value(); // '//a///b/'
@@ -158,9 +158,9 @@ UriPath provides the transformation; HttpUri determines when a maintained policy
 
 ~~~php
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\WhenRelativePathWithHost;
 use Notonza\PhpUriEx\UriPath;
-use Notonza\PhpUriEx\WhenRelativePathWithHost;
 
 $path = UriPath::parse('a//../b');
 $path->toAbsolute()->removeDotSegments()->collapseSlashes()->value(); // '/a/b'
