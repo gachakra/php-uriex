@@ -6,9 +6,28 @@ namespace Notonza\PhpUriEx;
 
 /**
  * Transient comparison condition for literal trailing path slashes.
- * Ignore preserves the distinction between an empty path and a rooted path.
+ * Exact compares the raw paths as they are. Ignore disregards runs of literal
+ * trailing slashes while preserving the distinction between an empty path and
+ * a rooted path. It does not normalize interior slashes or other components.
  */
 enum TrailingSlashComparison {
+    /**
+     * Require the same raw path spelling, including trailing slashes.
+     *
+     * Example:
+     * $left  = HttpUri::parse('/books/');
+     * $right = HttpUri::parse('/books');
+     * $left->equalsWith($right, TrailingSlashComparison::Exact); // false
+     */
     case Exact;
+
+    /**
+     * Ignore literal trailing slash runs, but distinguish empty path from root.
+     *
+     * Example:
+     * $left  = HttpUri::parse('/books/');
+     * $right = HttpUri::parse('/books');
+     * $left->equalsWith($right, TrailingSlashComparison::Ignore); // true
+     */
     case Ignore;
 }

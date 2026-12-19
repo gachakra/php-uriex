@@ -6,6 +6,7 @@ use Notonza\PhpUriEx\HttpUri;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 
+// Resolve a document-relative image and an anchor against the document reference.
 $document = HttpUri::parse('https://docs.example.com/manual/chapter/');
 
 $image = $document->resolve(HttpUri::parse('../images/diagram.svg'));
