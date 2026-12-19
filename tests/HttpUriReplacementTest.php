@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Tests;
 
 use InvalidArgumentException;
+use Notonza\PhpUriEx\Component\HttpUriComponent as Component;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComponent as Component;
-use Notonza\PhpUriEx\RepeatedPathSlashes;
-use Notonza\PhpUriEx\SchemeAndHostCase;
-use Notonza\PhpUriEx\WhenRelativePathWithHost;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\SchemeAndHostCase;
+use Notonza\PhpUriEx\Policy\WhenRelativePathWithHost;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;

@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use Notonza\PhpUriEx\Component\HttpUriComponent;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComponent;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 
@@ -16,6 +16,7 @@ $parameters = [
     'page'    => 1,
 ];
 
+// Encode application-owned parameters, then derive the next page by changing only its query.
 $first = $catalog->withQuery(http_build_query($parameters, arg_separator: '&', encoding_type: PHP_QUERY_RFC3986));
 
 $parameters['page'] = 2;

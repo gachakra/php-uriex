@@ -3,8 +3,8 @@
 Overlay applies selected, present donor components to a receiver. It returns an immutable completed HttpUri through the ordinary checked construction boundary. It is not exact replacement, query-pair merging or RFC reference resolution.
 
 ~~~php
+use Notonza\PhpUriEx\Component\HttpUriComponent;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComponent;
 
 $base = HttpUri::parse('https://example.com/catalog?sort=name#results');
 $donor = HttpUri::parse('?sort=price');

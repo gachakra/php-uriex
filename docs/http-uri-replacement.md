@@ -5,8 +5,8 @@ Replacement changes selected raw values and returns a new HttpUri. It does not c
 ## Individual replacements
 
 ```php
+use Notonza\PhpUriEx\Component\HttpUriComponent;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComponent;
 
 $uri = HttpUri::parse('https://example.com:00443/orders?old#top');
 

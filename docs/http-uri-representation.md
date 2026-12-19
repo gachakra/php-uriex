@@ -3,9 +3,9 @@
 HttpUri::value() returns the exact current raw reference by default. Optional slash controls produce a transient string projection; they neither change the completed URI nor establish URI validity, resource identity or request suitability for the returned string.
 
 ~~~php
+use Notonza\PhpUriEx\Composition\HttpUriComposition;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComposition;
-use Notonza\PhpUriEx\UriSlash;
+use Notonza\PhpUriEx\Option\UriSlash;
 
 $uri = HttpUri::parse('https://example.com:00443/orders///?page=2');
 

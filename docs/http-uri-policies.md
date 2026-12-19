@@ -4,8 +4,8 @@ HttpUri keeps the current raw URI components separate from the immutable setting
 
 ~~~php
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\SchemeAndHostCase;
-use Notonza\PhpUriEx\WhenRelativePathWithHost;
+use Notonza\PhpUriEx\Policy\SchemeAndHostCase;
+use Notonza\PhpUriEx\Policy\WhenRelativePathWithHost;
 
 $reference = HttpUri::parse(
     '../Orders?#',
@@ -80,8 +80,8 @@ $uri->withPolicies(SchemeAndHostCase::Preserve)
 RepeatedPathSlashes::Collapse replaces each run of two or more adjacent literal slashes in the raw path with one slash. Preserve (the default) leaves those runs intact. Authority delimiters, percent-encoded slashes, query and fragment are unaffected. Collapse does not remove dot segments and is not RFC normalization.
 
 ~~~php
-use Notonza\PhpUriEx\RepeatedPathSlashes;
-use Notonza\PhpUriEx\UriSlash;
+use Notonza\PhpUriEx\Option\UriSlash;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
 
 $uri = HttpUri::parse(
     'https://example.com//a///b//',

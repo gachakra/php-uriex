@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Notonza\PhpUriEx;
 
 use InvalidArgumentException;
+use Notonza\PhpUriEx\Option\QueryKeyMatching;
 use Stringable;
 use Uri\Rfc3986\Uri;
 
@@ -13,6 +14,9 @@ use Uri\Rfc3986\Uri;
  */
 final readonly class UriQuery implements Stringable {
 
+    /**
+     * Store the validated raw query text without an enclosing URI or interpretation cache.
+     */
     private function __construct(
         #[\SensitiveParameter] private string $query,
     ) {}
@@ -32,6 +36,12 @@ final readonly class UriQuery implements Stringable {
         return new self($query);
     }
 
+    /**
+     * Validate raw query grammar in an isolated native URI query context.
+     * Require exact raw query preservation and no introduced fragment.
+     *
+     * @throws InvalidArgumentException If the raw query cannot be represented faithfully.
+     */
     private static function validate(#[\SensitiveParameter] string $query): void {
         if (str_contains($query, "\0")) {
             throw new InvalidArgumentException('Invalid URI query.');
@@ -62,7 +72,10 @@ final readonly class UriQuery implements Stringable {
      *
      * Example:
      * UriQuery::parse('flag&empty=')->pairs();
-     * // [['key' => 'flag', 'value' => null], ['key' => 'empty', 'value' => '']]
+     * // [
+     * //     ['key' => 'flag',  'value' => null],
+     * //     ['key' => 'empty', 'value' => ''],
+     * // ]
      *
      * @return list<array{key: string, value: ?string}>
      */
@@ -130,6 +143,9 @@ final readonly class UriQuery implements Stringable {
     }
 
     /**
+     * Select values by exact key equality in the supplied raw or decoded view.
+     * Preserve occurrence order, duplicates and null for valueless fields.
+     *
      * @param list<array{key: string, value: ?string}> $pairs
      * @return list<?string>
      */
@@ -182,7 +198,12 @@ final readonly class UriQuery implements Stringable {
     }
 
     /**
+     * Implement both retaining and excluding matches over ordered raw fields.
+     * Compare raw or once-decoded keys as requested; reconstruct only the
+     * original raw fields. Validate every selector before inspecting the query.
+     *
      * @param array<array-key, string> $keys
+     * @throws InvalidArgumentException If a selector is invalid or the result is unrepresentable.
      */
     private function select(#[\SensitiveParameter] array $keys, QueryKeyMatching $matching, bool $retainMatches): self {
         foreach ($keys as $key) {
@@ -242,12 +263,21 @@ final readonly class UriQuery implements Stringable {
         return $this->append(rawurlencode($key), $value === null ? null : rawurlencode($value));
     }
 
+    /**
+     * Render one raw field, adding an equals sign exactly when a value is present.
+     * The caller is responsible for field syntax validation and representability.
+     */
     private static function rawField(#[\SensitiveParameter] string $key, #[\SensitiveParameter] ?string $value): string {
         return $key . ($value === null ? '' : '=' . $value);
     }
 
     /**
+     * Reassemble an ordered list of raw fields and validate the resulting query.
+     * Reject the singleton empty valueless field because its spelling would
+     * represent zero fields. Reuse the receiver if the raw query is unchanged.
+     *
      * @param list<string> $fields
+     * @throws InvalidArgumentException If the field list has no valid raw representation.
      */
     private function withFields(#[\SensitiveParameter] array $fields): self {
         if ($fields === ['']) {
