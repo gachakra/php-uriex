@@ -16,6 +16,15 @@ assert($raw->value() === 'HTTPS://MEDIA.EXAMPLE.COM/a//b');
 assert($consistent->value() === 'https://media.example.com/a/b');
 assert($consistent->withPath('/images//cover')->value() === 'https://media.example.com/images/cover');
 
+$parsed = HttpUri::parse(
+    'HTTPS://MEDIA.EXAMPLE.COM/a//b',
+    SchemeAndHostCase::LowerCase,
+    RepeatedPathSlashes::Collapse,
+);
+
+assert($parsed->equalsIncludingPolicies($consistent));
+assert($parsed->withPath('/images//cover')->value() === 'https://media.example.com/images/cover');
+
 // Construction policies operate on candidates, not on reference-resolution semantics.
 $builder = HttpUri::builder(
     WhenRelativePathWithHost::ToAbsoluteRemovingDots,
