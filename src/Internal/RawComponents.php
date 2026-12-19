@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Notonza\PhpUriEx\Internal;
 
 use InvalidArgumentException;
-use Notonza\PhpUriEx\HttpUriComponent;
-use Notonza\PhpUriEx\TrailingSlashComparison;
-use Notonza\PhpUriEx\UriSlash;
+use Notonza\PhpUriEx\Component\HttpUriComponent;
+use Notonza\PhpUriEx\Option\TrailingSlashComparison;
+use Notonza\PhpUriEx\Option\UriSlash;
 use Uri\Rfc3986\Uri;
 
 /**

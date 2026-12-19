@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Tests;
 
 use InvalidArgumentException;
+use Notonza\PhpUriEx\Component\HttpUriComponent;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComponent;
-use Notonza\PhpUriEx\HttpUriPolicy;
 use Notonza\PhpUriEx\Internal\HttpUriPolicies;
 use Notonza\PhpUriEx\Internal\RawComponents;
-use Notonza\PhpUriEx\SchemeAndHostCase;
-use Notonza\PhpUriEx\WhenRelativePathWithHost;
+use Notonza\PhpUriEx\Policy\HttpUriPolicy;
+use Notonza\PhpUriEx\Policy\SchemeAndHostCase;
+use Notonza\PhpUriEx\Policy\WhenRelativePathWithHost;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use SensitiveParameterValue;

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Tests;
 
 use InvalidArgumentException;
+use Notonza\PhpUriEx\Component\HttpUriComponent;
+use Notonza\PhpUriEx\Composition\HttpUriComposition;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComponent;
-use Notonza\PhpUriEx\HttpUriComposition;
-use Notonza\PhpUriEx\UriSlash;
+use Notonza\PhpUriEx\Option\UriSlash;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

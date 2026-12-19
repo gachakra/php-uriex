@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx;
+namespace Notonza\PhpUriEx\Option;
 
 /**
  * Key representation for an explicit query selection operation.

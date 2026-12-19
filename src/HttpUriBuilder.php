@@ -7,6 +7,7 @@ namespace Notonza\PhpUriEx;
 use InvalidArgumentException;
 use Notonza\PhpUriEx\Internal\HttpUriPolicies;
 use Notonza\PhpUriEx\Internal\RawComponents;
+use Notonza\PhpUriEx\Policy\HttpUriPolicy;
 
 /**
  * Mutable construction state for an immutable HttpUri.

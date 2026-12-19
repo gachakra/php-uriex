@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx;
+namespace Notonza\PhpUriEx\Policy;
 
 /**
  * Treatment of adjacent literal slashes in the raw path.

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx;
+namespace Notonza\PhpUriEx\Policy;
 
 /**
  * Maintained spelling of the actual raw scheme and host components.

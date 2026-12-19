@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx;
+namespace Notonza\PhpUriEx\Component;
 
 /**
  * Common single-bit vocabulary of RFC 3986 components.

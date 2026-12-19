@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\RepeatedPathSlashes;
-use Notonza\PhpUriEx\SchemeAndHostCase;
-use Notonza\PhpUriEx\WhenRelativePathWithHost;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\SchemeAndHostCase;
+use Notonza\PhpUriEx\Policy\WhenRelativePathWithHost;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 

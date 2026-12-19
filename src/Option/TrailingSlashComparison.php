@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx;
+namespace Notonza\PhpUriEx\Option;
 
 /**
  * Transient comparison condition for literal trailing path slashes.

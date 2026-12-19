@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Notonza\PhpUriEx;
 
 use InvalidArgumentException;
+use Notonza\PhpUriEx\Option\QueryKeyMatching;
 use Stringable;
 use Uri\Rfc3986\Uri;
 

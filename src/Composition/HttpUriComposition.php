@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx;
+namespace Notonza\PhpUriEx\Composition;
 
-use Notonza\PhpUriEx\Traits\UriCompositionTrait;
+use Notonza\PhpUriEx\Component\HttpUriComponent;
 
 /**
  * Named structural projections of an HTTP URI's current components.

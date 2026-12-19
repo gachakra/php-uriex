@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx\Traits;
+namespace Notonza\PhpUriEx\Composition;
 
 use BackedEnum;
 use LogicException;

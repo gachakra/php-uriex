@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Notonza\PhpUriEx\Internal;
 
 use InvalidArgumentException;
-use Notonza\PhpUriEx\HttpUriPolicy;
-use Notonza\PhpUriEx\RepeatedPathSlashes;
-use Notonza\PhpUriEx\SchemeAndHostCase;
-use Notonza\PhpUriEx\WhenRelativePathWithHost;
+use Notonza\PhpUriEx\Policy\HttpUriPolicy;
+use Notonza\PhpUriEx\Policy\RepeatedPathSlashes;
+use Notonza\PhpUriEx\Policy\SchemeAndHostCase;
+use Notonza\PhpUriEx\Policy\WhenRelativePathWithHost;
 
 /**
  * Immutable, complete set of supported HttpUri policy cases.

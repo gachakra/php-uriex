@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use Notonza\PhpUriEx\Component\HttpUriComponent as Component;
 use Notonza\PhpUriEx\HttpUri;
-use Notonza\PhpUriEx\HttpUriComponent as Component;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 

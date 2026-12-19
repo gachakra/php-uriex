@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Notonza\PhpUriEx;
+namespace Notonza\PhpUriEx\Component;
 
 /**
  * HTTP-specific component vocabulary using the common RFC 3986 bit positions.
